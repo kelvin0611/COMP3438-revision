@@ -1,0 +1,698 @@
+<h1>P6 · L9 Syntax Analysis（CFG、LL(1) Parsing）</h1>
+<p class="sub">必考，每年 25–35 分 · 對應 09-Syntax-Analysis-I／II／III、2025 C.2–C.3、2024 Q7–8／Q13–14、2023 Q7／Q9、2018 Q6、2017s1 Q5–6、2017 Q7–8</p>
+<ul class="toc">
+<li><a href="#exam">一、點考</a></li><li><a href="#notes">二、筆記：由零講起</a></li>
+<li><a href="#demo">三、完整示範：2025 C.2</a></li><li><a href="#past">四、Past paper 全答</a></li>
+<li><a href="#drill">五、計數 drill</a></li><li><a href="#fill">六、填充題</a></li>
+<li><a href="#mcq">七、MCQ</a></li><li><a href="#short">八、短答題</a></li><li><a href="#faq">九、常見疑問</a></li></ul>
+
+<h2 id="exam">一、點考</h2>
+<div class="tw"><table class="stack"><tr><th>卷</th><th>題目</th><th>分數</th></tr>
+<tr><td>2025 C.2</td><td>LL(1) grammar（X、L、I、S、A、V）：15 格 FIRST、6 格 FOLLOW、畫 parsing table</td><td>16.5</td></tr>
+<tr><td>2025 C.3</td><td>E → TE' 經典 grammar，用 Matched／Stack／Input／ip／X／Production／Parse tree 表 parse <code>(id)$</code></td><td>12.5</td></tr>
+<tr><td>2024 Q14</td><td>消除 left recursion → left factoring → FIRST → FOLLOW → LL(1) table</td><td>30</td></tr>
+<tr><td>2024 Q7、Q8、Q13</td><td>Handle、bottom-up reduction 步數、shift-reduce（operator precedence）</td><td>20</td></tr>
+<tr><td>2023 Q7、Q9</td><td>Left factoring；FIRST、FOLLOW、LL(1) table + 判斷</td><td>40</td></tr>
+<tr><td>2018 Q6</td><td>Leftmost derivation、parse tree、FIRST</td><td>20</td></tr>
+<tr><td>2017s1 Q5、Q6</td><td>寫 CFG + left factoring + recursive descent；FOLLOW + table + LL(1)?</td><td>40</td></tr>
+<tr><td>2017 Q7、Q8</td><td>寫 CFG；leftmost derivation、parse tree、ambiguity</td><td>25</td></tr></table></div>
+<p>最常見嘅大題係「FIRST → FOLLOW → table → 判斷 LL(1)」，每年都出。跟住呢個次序做：</p>
+<ol class="steps">
+<li><b>先執 grammar</b>：有 left recursion（\(A \to A\alpha\)）就先消除；有共同開頭（A → αβ₁ | αβ₂）就 left factoring。</li>
+<li><b>FIRST</b>：由「直接以 terminal 開頭」嘅 production 起手，再一路向上傳。記住 ε 只喺成條可以變空先加。</li>
+<li><b>FOLLOW</b>：start symbol 加 $；然後逐條 production 睇「每個 non-terminal 後面跟住乜」。FOLLOW 永遠冇 ε。</li>
+<li><b>Table</b>：每條 \(A \to \alpha\) 填入 FIRST(α) 嘅格；如果 α 可以變 ε，再填入 FOLLOW(A) 嘅格。</li>
+<li><b>判斷 LL(1)</b>：任何一格有兩條 production ⇒ 唔係 LL(1)，要講出係邊格。</li>
+<li><b>Trace</b>：stack 頂同 input 頭比較：一樣就 match；係 non-terminal 就查 table，pop 走再<b>倒轉</b> push。</li></ol>
+
+<h2 id="notes">二、筆記：由零講起</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Syntax analysis（parser）收 lexer 嘅 <b>tokens</b>，輸出 <b>parse tree</b>。規則用 <b>CFG</b> 寫。</li>
+<li>CFG 比 RE 強：識「配對」（例如括號數目一樣、\(a^nb^n\)），因為佢等於有 stack 嘅 pushdown automaton。</li>
+<li>一個句子有兩棵 parse tree ⇒ grammar <b>ambiguous</b>。</li>
+<li>Top-down（LL）要冇 left recursion、冇共同開頭。用 FIRST／FOLLOW 砌 table，parser 就唔使 backtrack。</li>
+<li>Bottom-up（LR）用 shift-reduce，由葉砌返上 root（識認就得）。</li></ul></div>
+
+<div class="concept">
+<h3>1. Parser 做咩：tokens 入，parse tree 出</h3>
+<span class="lab">一句講完</span>
+<p>Lexer（P5）將字元切成 tokens；parser 檢查 tokens 嘅<b>排列</b>啱唔啱文法，啱就砌出一棵樹。</p>
+<span class="lab why">點解要咁做</span>
+<p>Lexer 只知道「<code>if</code> 係 keyword、<code>x</code> 係 ID」，唔知 <code>if x == y then 1 else 2 fi</code> 成句啱唔啱、邊個係條件、邊個係 then 部分。Parser 用 grammar 將佢砌成結構，後面嘅 semantic analysis 同 code generation 先有嘢做。</p>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 380 210" role="img" aria-label="lexer parser pipeline" style="max-width:380px">
+<defs><marker id="p1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<rect x="8" y="12" width="364" height="30" rx="6" class="bx"/><text x="190" y="32" text-anchor="middle" font-size="12" class="mono">if x == y then 1 else 2 fi</text>
+<line x1="190" y1="44" x2="190" y2="62" class="arr" marker-end="url(#p1a)"/><text x="200" y="58" font-size="12">Lexer（P5）</text>
+<rect x="8" y="64" width="364" height="30" rx="6" class="fmap"/><text x="190" y="84" text-anchor="middle" font-size="12" class="mono">IF ID == ID THEN NUM ELSE NUM FI</text>
+<line x1="190" y1="96" x2="190" y2="114" class="arr" marker-end="url(#p1a)"/><text x="200" y="110" font-size="12">Parser（P6）</text>
+<g class="ln"><line x1="190" y1="132" x2="110" y2="166"/><line x1="190" y1="132" x2="190" y2="166"/><line x1="190" y1="132" x2="270" y2="166"/><line x1="110" y1="178" x2="80" y2="198"/><line x1="110" y1="178" x2="140" y2="198"/></g>
+<rect x="140" y="116" width="100" height="20" rx="5" class="facc"/><text x="190" y="131" text-anchor="middle" font-size="12">IF-THEN-ELSE</text>
+<text x="110" y="176" text-anchor="middle" font-size="12">==</text><text x="190" y="176" text-anchor="middle" font-size="12">NUM</text><text x="270" y="176" text-anchor="middle" font-size="12">NUM</text>
+<text x="80" y="208" text-anchor="middle" font-size="11">ID</text><text x="140" y="208" text-anchor="middle" font-size="11">ID</text>
+</svg><figcaption>藍 = tokens（lexer 輸出），橙 = parse tree 嘅 root（slide 09-I p.8 例子）</figcaption></figure>
+<span class="lab trap">易錯</span>
+<p>Parser 嘅 input 係 <b>tokens</b>，唔係字元；lexer 嘅 output 先係 tokens。MCQ 會問「Pushdown automata 屬於邊個 phase」：答 syntax analysis。</p>
+</div>
+
+<div class="concept">
+<h3>2. Context-Free Grammar（CFG）：四樣嘢</h3>
+<span class="lab">一句講完</span>
+<p>\(G = (N, T, S, P)\)：<b>N</b> non-terminals（變數，例如 E）、<b>T</b> terminals（tokens，例如 id、+）、<b>S</b> start symbol、<b>P</b> productions（\(A \to \beta\)，左邊一定係一個 non-terminal）。</p>
+$$S \to aSb \mid ab$$
+<p>呢個 grammar 產生 \(L = \{a^n b^n \mid n > 0\}\)。</p>
+<span class="lab why">點解唔用 RE 就算</span>
+<p>RE（同 DFA）冇記憶，數唔到「之前有幾多個 (」。所以 RE 表達唔到「左右括號數目一樣」或者 \(a^nb^n\)。CFG 可以自己包住自己（\(S \to aSb\)），每加一個 a 就一定加一個 b。</p>
+<ul><li>RE ⇔ finite automaton；CFG ⇔ <b>pushdown automaton</b>（多一個 stack）。</li>
+<li>所有 RE 都可以寫成 CFG（每個 NFA state 變一個 non-terminal：\(A_i \to aA_j\)，accepting state 加 \(A_i \to \varepsilon\)），反過嚟唔得。</li></ul>
+<span class="lab pic">圖解：語言層級</span>
+<figure class="fig"><svg viewBox="0 0 320 170" role="img" aria-label="language classes" style="max-width:320px">
+<rect x="10" y="10" width="300" height="150" rx="14" class="bx"/><text x="20" y="30" font-size="12">Context-free（CFG ⇔ pushdown automaton）</text>
+<rect x="40" y="45" width="180" height="100" rx="12" class="hl"/><text x="50" y="65" font-size="12">Regular（RE ⇔ DFA／NFA）</text>
+<text x="60" y="95" font-size="12" class="mono">(a|b)*abb</text><text x="60" y="120" font-size="12" class="mono">identifier</text>
+<text x="235" y="95" font-size="12" class="mono">aⁿbⁿ</text><text x="230" y="120" font-size="12" class="mono">( ( ) )</text>
+</svg><figcaption>Regular 係 context-free 嘅子集；aⁿbⁿ、括號配對喺外圈</figcaption></figure>
+<span class="lab eg">例子：寫 CFG（2017 Q7）</span>
+<p>\(L = \{a^{3n+1}b^{3n} \mid n \ge 0\}\)。拆開：最入面有 1 個 a（n = 0），每多一層就前面加 aaa、後面加 bbb。</p>
+<div class="fx">$$S \to aaa\,S\,bbb \mid a$$</div>
+<ol class="steps"><li>n = 0：\(S \Rightarrow a\) ✓</li><li>n = 1：\(S \Rightarrow aaaSbbb \Rightarrow aaaabbb\)（4 個 a、3 個 b）✓</li></ol>
+<span class="lab trap">易錯</span>
+<p>寫 CFG 嘅套路：<b>「外面一層一層包住」</b>用 \(S \to xSy\)；<b>「前後兩段獨立」</b>用 \(S \to AB\) 再分開寫。唔好用 \(a^*b^*\) 呢類 RE 寫法，因為數唔到數目。</p>
+</div>
+
+<div class="concept">
+<h3>3. Derivation：由 start symbol 一步步換到句子</h3>
+<span class="lab">一句講完</span>
+<p>每一步揀一個 non-terminal，用一條 production 換走佢，寫 ⇒。全部變 terminal 就係 <b>sentence</b>；中途仲有 non-terminal 嘅叫 <b>sentential form</b>。</p>
+<ul><li><b>Leftmost derivation</b>：每步都換<b>最左</b>嗰個 non-terminal。Top-down parser（LL）就係做緊呢個。</li>
+<li><b>Rightmost derivation</b>：每步換<b>最右</b>嗰個。Bottom-up parser（LR）係佢嘅倒轉。</li>
+<li>\(\Rightarrow^*\) = 零步或以上；\(\Rightarrow^+\) = 一步或以上。</li></ul>
+<span class="lab why">點解要分左右</span>
+<p>每一步其實有兩個選擇：換邊個、用邊條 production。規定「永遠換最左」就去咗第一個選擇，parser 只需要決定用邊條 production，再靠 lookahead 決定，就變成 LL(1)。</p>
+<span class="lab pic">圖解：leftmost 每步換邊個（2017 Q8，slide 09-I p.17）</span>
+<figure class="fig"><div class="scroll"><pre><code>E ⇒ <b class="k">-E</b>          換最左 E：E → -E
+  ⇒ -<b class="k">(E)</b>        換 E：E → (E)
+  ⇒ -(<b class="k">E + E</b>)    換 E：E → E + E
+  ⇒ -(<b class="k">id</b> + E)   換最左 E：E → id
+  ⇒ -(id + <b class="k">id</b>)   換剩低 E：E → id</code></pre></div><figcaption>橙色 = 嗰一步新換入去嘅嘢；grammar：E → E + E | E * E | (E) | -E | id</figcaption></figure>
+<span class="lab eg">例子：rightmost 版本</span>
+<p>同一句 -(id + id)：</p><pre><code>E ⇒ -E ⇒ -(E) ⇒ -(E + E) ⇒ -(E + <b class="k">id</b>) ⇒ -(id + id)</code></pre><p>分別只係第 4 步換咗<b>右邊</b>嗰個 E。</p>
+<span class="lab trap">易錯</span>
+<p>考 leftmost derivation，每一步都要寫出成串，唔可以跳步，亦唔可以一步換兩個 non-terminal。</p>
+</div>
+
+<div class="concept">
+<h3>4. Parse tree</h3>
+<span class="lab">一句講完</span>
+<p>Root = start symbol；中間 node = non-terminal；葉 = terminal 或 ε；每個 node 同佢嘅仔女（由左到右）一定係一條 production。</p>
+<span class="lab why">點解要畫樹</span>
+<p>Derivation 有好多種次序，但佢哋可能係同一個結構。樹撇除咗「先換邊個」嘅次序，只留低結構。<b>一棵 parse tree 對應唯一一個 leftmost derivation 同唯一一個 rightmost derivation。</b></p>
+<span class="lab pic">圖解：S → aSb | ab，句子 aabb</span>
+<figure class="fig"><svg viewBox="0 0 260 170" role="img" aria-label="parse tree aabb" style="max-width:260px">
+<g class="ln"><line x1="130" y1="26" x2="60" y2="66"/><line x1="130" y1="26" x2="130" y2="66"/><line x1="130" y1="26" x2="200" y2="66"/>
+<line x1="130" y1="80" x2="95" y2="126"/><line x1="130" y1="80" x2="165" y2="126"/></g>
+<g text-anchor="middle" font-weight="700"><text x="130" y="20" class="tacc">S</text><text x="60" y="80">a</text><text x="130" y="78" class="tacc">S</text><text x="200" y="80">b</text>
+<text x="95" y="140">a</text><text x="165" y="140">b</text></g>
+<text x="130" y="165" text-anchor="middle" font-size="12">葉由左到右讀：a a b b</text>
+</svg><figcaption>橙 = non-terminal，黑 = terminal（葉）</figcaption></figure>
+<span class="lab trap">易錯</span>
+<p>ε 都要畫做葉（例如 \(T' \to \varepsilon\) 下面畫一個 ε）。漏咗 ε 嗰支，樹就唔完整。</p>
+</div>
+
+<div class="concept" id="amb">
+<h3>5. Ambiguous grammar 同點樣消除</h3>
+<span class="lab">一句講完</span>
+<p>只要有<b>一個</b>句子有兩棵（或以上）parse tree，個 grammar 就係 ambiguous。</p>
+<span class="lab why">點解係問題</span>
+<p>樹嘅形狀決定計數次序。<code>id + id * id</code> 一棵樹係先乘後加（啱），另一棵係先加後乘（錯）。Compiler 唔可以「有時咁計、有時另一樣計」。</p>
+<span class="lab pic">圖解：E → E + E | E * E | id，句子 id + id * id</span>
+<figure class="fig"><svg viewBox="0 0 380 190" role="img" aria-label="two parse trees" style="max-width:380px">
+<g class="ln"><line x1="95" y1="28" x2="45" y2="62"/><line x1="95" y1="28" x2="95" y2="62"/><line x1="95" y1="28" x2="145" y2="62"/>
+<line x1="145" y1="74" x2="110" y2="110"/><line x1="145" y1="74" x2="145" y2="110"/><line x1="145" y1="74" x2="180" y2="110"/>
+<line x1="45" y1="74" x2="45" y2="110"/><line x1="110" y1="122" x2="110" y2="150"/><line x1="180" y1="122" x2="180" y2="150"/>
+<line x1="285" y1="28" x2="235" y2="62"/><line x1="285" y1="28" x2="285" y2="62"/><line x1="285" y1="28" x2="335" y2="62"/>
+<line x1="235" y1="74" x2="205" y2="110"/><line x1="235" y1="74" x2="235" y2="110"/><line x1="235" y1="74" x2="265" y2="110"/>
+<line x1="335" y1="74" x2="335" y2="110"/><line x1="205" y1="122" x2="205" y2="150"/><line x1="265" y1="122" x2="265" y2="150"/></g>
+<g text-anchor="middle" font-weight="700" font-size="14"><text x="95" y="22" class="tacc">E</text><text x="45" y="72" class="tacc">E</text><text x="95" y="72">+</text><text x="145" y="72" class="tacc">E</text>
+<text x="110" y="120" class="tacc">E</text><text x="145" y="120">*</text><text x="180" y="120" class="tacc">E</text><text x="45" y="122">id</text><text x="110" y="164">id</text><text x="180" y="164">id</text>
+<text x="285" y="22" class="tacc">E</text><text x="235" y="72" class="tacc">E</text><text x="285" y="72">*</text><text x="335" y="72" class="tacc">E</text>
+<text x="205" y="120" class="tacc">E</text><text x="235" y="120">+</text><text x="265" y="120" class="tacc">E</text><text x="335" y="122">id</text><text x="205" y="164">id</text><text x="265" y="164">id</text></g>
+<text x="95" y="184" text-anchor="middle" font-size="12">✓ 先乘：id + (id * id)</text><text x="285" y="184" text-anchor="middle" font-size="12">✗ 先加：(id + id) * id</text>
+</svg><figcaption>同一句兩棵樹 ⇒ ambiguous</figcaption></figure>
+<span class="lab eg">例子：用 precedence 消除（slide 09-II p.21）</span>
+<p>每個優先級用一個 non-terminal：越低優先越近 root。用 left recursion 表示 left-associative。</p>
+<div class="fx">$$\begin{aligned} E &\to E + T \mid T \\ T &\to T * F \mid F \\ F &\to (E) \mid \texttt{id} \end{aligned}$$</div>
+<p><code>*</code> 一定喺 T 層（低過 +），所以一定先計。之後要做 top-down，就再消除 left recursion，得到 P6 成日見嘅 E → TE'（見 <a href="#lr">概念 8</a>）。</p>
+<p><b>Dangling else</b>：<code>stmt → if expr then stmt | if expr then stmt else stmt | other</code>，「if E1 then if E2 then S1 else S2」個 else 可以跟外層或者內層 ⇒ ambiguous。規則：<b>else 配最近、未配對嘅 then</b>；grammar 改用 matched_stmt／unmatched_stmt。</p>
+<span class="lab trap">易錯</span>
+<ul><li>證明 ambiguous：<b>搵一個句子 + 畫兩棵唔同嘅樹</b>（或者兩個唔同嘅 leftmost derivation）。淨係講「有 E + E」唔夠分。</li>
+<li>冇演算法可以判斷任何 grammar 係咪 ambiguous；有啲語言天生 ambiguous，改唔到。</li></ul>
+</div>
+
+<div class="concept">
+<h3>6. Top-down vs bottom-up parsing</h3>
+<span class="lab">一句講完</span>
+<p>Top-down 由 root（start symbol）向下砌到葉，做 <b>leftmost derivation</b>；bottom-up 由葉（tokens）向上 reduce 到 root，做<b>倒轉嘅 rightmost derivation</b>。</p>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 360 164" role="img" aria-label="top down vs bottom up" style="max-width:360px">
+<defs><marker id="p6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BF4A14"/></marker><marker id="p6b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0B7472"/></marker></defs>
+<polygon points="90,20 30,120 150,120" class="bx"/><polygon points="270,20 210,120 330,120" class="bx"/>
+<text x="90" y="16" text-anchor="middle" font-size="12" font-weight="700">S</text><text x="270" y="16" text-anchor="middle" font-size="12" font-weight="700">S</text>
+<text x="90" y="138" text-anchor="middle" font-size="11" class="mono">tokens</text><text x="270" y="138" text-anchor="middle" font-size="11" class="mono">tokens</text>
+<line x1="90" y1="34" x2="90" y2="108" stroke="#BF4A14" stroke-width="2" marker-end="url(#p6a)"/><line x1="270" y1="108" x2="270" y2="34" stroke="#0B7472" stroke-width="2" marker-end="url(#p6b)"/>
+<text x="90" y="150" text-anchor="middle" font-size="12">Top-down（LL）</text><text x="270" y="150" text-anchor="middle" font-size="12">Bottom-up（LR）</text>
+</svg></figure>
+<div class="tw"><table class="stack"><tr><th></th><th>Top-down（LL）</th><th>Bottom-up（LR）</th></tr>
+<tr><td>方向</td><td>Root → 葉，預測下一步用邊條 production</td><td>葉 → root，見到 handle 就 reduce</td></tr>
+<tr><td>Derivation</td><td>Leftmost</td><td>Rightmost 嘅倒轉</td></tr>
+<tr><td>要求</td><td>冇 ambiguity、冇 left recursion、已 left factoring</td><td>冇 ambiguity（適用範圍較闊）</td></tr>
+<tr><td>例子</td><td>Recursive descent、predictive（LL(1) table）</td><td>Shift-reduce（SLR、LR、LALR），Yacc 用</td></tr>
+<tr><td>點寫</td><td>可以手寫</td><td>通常用 tool 生成</td></tr></table></div>
+<span class="lab trap">易錯</span>
+<p>LL 個兩個 L：<b>L</b>eft-to-right 讀 input、<b>L</b>eftmost derivation；(1) = 睇 1 個 lookahead token。LR 嘅 R 係 <b>R</b>ightmost derivation（倒轉）。</p>
+</div>
+
+<div class="concept">
+<h3>7. Recursive descent：每個 non-terminal 一個 function</h3>
+<span class="lab">一句講完</span>
+<p>每個 non-terminal 寫一個 function；function 入面按 production 逐個 symbol 檢查：terminal 就比較 lookahead 再前進，non-terminal 就 call 佢嘅 function。失敗就 <b>backtrack</b> 試下一條。</p>
+<span class="lab why">點解需要 backtrack</span>
+<p>Slide 例子 \(S \to cAd\)，\(A \to ab \mid a\)。讀 <code>cad</code>：A 先試 ab，讀到 a 之後下一個係 d 唔係 b ⇒ 失敗，要退返去試 \(A \to a\)。Backtrack 要撤銷已經做咗嘅嘢，好嘥時間。</p>
+<span class="lab pic">圖解：parse cad</span>
+<figure class="fig"><div class="mflow">
+<div class="mfcol"><div class="mfh">S()</div><div class="fb">見 c ✓ 前進</div><div class="fb hl2">call A()</div><div class="fb">見 d ✓ 前進 ⇒ 成功</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">A()</div><div class="fb">見 a ✓ 前進</div><div class="fb ac2">試 A → ab：下一個係 d，唔係 b ✗</div><div class="fb hl2">退返，用 A → a ✓</div></div></div></figure>
+<span class="lab eg">例子：寫 recursive descent pseudo code（2017s1 Q5 款）</span>
+<p>Grammar（已 left factoring）：\(B \to b\,B'\)，\(B' \to B\,a\,a \mid a\,a\,a\)。</p>
+<pre><code>boolean B() {                 <span class="cm">// B → b B'</span>
+    if (lookahead != 'b') return false;
+    advance();
+    return Bp();
+}
+boolean Bp() {                <span class="cm">// B' → B a a | a a a</span>
+    if (lookahead == 'b') {   <span class="cm">// FIRST(B a a) = {b}</span>
+        if (!B()) return false;
+        return match('a') &amp;&amp; match('a');
+    } else if (lookahead == 'a') {   <span class="cm">// FIRST(a a a) = {a}</span>
+        return match('a') &amp;&amp; match('a') &amp;&amp; match('a');
+    }
+    return false;
+}
+<span class="cm">// main: return B() &amp;&amp; lookahead == '$';</span></code></pre>
+<p>因為已經 left factoring，每次只睇一個 lookahead 就知行邊條，<b>唔使 backtrack</b>：呢個就係 predictive parser。</p>
+<span class="lab trap">易錯</span>
+<p>寫 main 嗰陣記得最後檢查 <code>lookahead == '$'</code>，否則 <code>bbaaaaa x</code> 呢類「前面啱、後面多嘢」嘅 input 都會當啱。</p>
+</div>
+
+<div class="concept" id="lr">
+<h3>8. 消除 left recursion</h3>
+<span class="lab">一句講完</span>
+<p>\(A \to A\alpha \mid \beta\)（β 唔係以 A 開頭）改寫成：</p>
+$$A \to \beta A' \qquad A' \to \alpha A' \mid \varepsilon$$
+<span class="lab why">點解要咁做</span>
+<p>Top-down parser 展開 A，第一樣又係 A，又展開 A……<b>冇讀任何 input 就無限 loop</b>。改寫之後，A 一定先產生 β（有實際 token），再用 A' 收尾嘅 α 重複。</p>
+<span class="lab pic">圖解：A → Ab | c 產生嘅字串一樣</span>
+<figure class="fig"><div class="mflow">
+<div class="mfcol"><div class="mfh">原本（left recursive）</div><div class="fb ac2">A ⇒ Ab ⇒ Abb ⇒ cbb</div><div class="fb">先向左生長，最後先出 c</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">改寫後</div><div class="fb hl2">A ⇒ cA' ⇒ cbA' ⇒ cbbA' ⇒ cbb</div><div class="fb">先出 c，再向右生長</div></div></div><figcaption>兩邊都係 c b*，語言冇變</figcaption></figure>
+<span class="lab eg">例子：多條一齊處理</span>
+<p>\(E \to E + T \mid E - T \mid T\)：α₁ = +T，α₂ = −T，β = T。</p>
+<div class="fx">$$\begin{aligned} E &\to T E' \\ E' &\to +T E' \mid -T E' \mid \varepsilon \end{aligned}$$</div>
+<ol class="steps"><li>將 A 嘅 production 分兩組：以 A 開頭嘅（\(A\alpha_i\)）同唔係嘅（\(\beta_j\)）。</li>
+<li>每個 β 後面加 A'：A → β₁A' | β₂A' | …</li>
+<li>每個 α 後面加 A'，再加 ε：A' → α₁A' | α₂A' | … | ε</li></ol>
+<span class="lab trap">易錯</span>
+<ul><li>漏咗 \(A' \to \varepsilon\)，A' 就停唔到。</li>
+<li>呢條公式只處理 <b>direct</b> left recursion。Indirect（例如 \(S \to Aa\)，\(A \to Sd\)）要先代入再做（slide 有演算法，考試少見）。</li></ul>
+</div>
+
+<div class="concept">
+<h3>9. Left factoring</h3>
+<span class="lab">一句講完</span>
+<p>兩條 production 開頭一樣，就將共同部分抽出嚟：</p>
+$$\begin{aligned} &A \to \alpha\beta_1 \mid \alpha\beta_2 \mid \gamma \\ \Longrightarrow\ &A \to \alpha A' \mid \gamma \\ &A' \to \beta_1 \mid \beta_2 \end{aligned}$$
+<span class="lab why">點解要咁做</span>
+<p>Parser 睇住一個 lookahead，要即刻揀一條 production。如果兩條都以 α 開頭，佢揀唔到，只可以亂估再 backtrack。抽出 α 之後，先食晒 α，到分叉位先揀。</p>
+<span class="lab pic">圖解：if-then-else（slide 09-III p.16）</span>
+<figure class="fig"><div class="mflow">
+<div class="mfcol"><div class="mfh">之前</div><div class="fb ac2">S → <b>if E then S</b></div><div class="fb ac2">S → <b>if E then S</b> else S</div><div class="fb">S → others</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">之後</div><div class="fb hl2">S → if E then S S' | others</div><div class="fb hl2">S' → else S | ε</div></div></div></figure>
+<span class="lab eg">例子：2023 Q7</span>
+<p>原本：S → V=E | V=N，E → V+N | V−N，V → id | id[N]，N → num。</p>
+<div class="fx">$$\begin{aligned} S &\to V = S' & S' &\to E \mid N \\ E &\to V E' & E' &\to +N \mid -N \\ V &\to \texttt{id}\, V' & V' &\to [\,N\,] \mid \varepsilon \\ N &\to \texttt{num} \end{aligned}$$</div>
+<span class="lab trap">易錯</span>
+<p>抽<b>最長</b>嘅共同開頭（例如 <code>V =</code> 兩個 symbol 一齊抽），唔好只抽 V 又剩低 = 喺兩邊。剩低冇嘢嗰邊要寫 ε。</p>
+</div>
+
+<div class="concept" id="first">
+<h3>10. FIRST set</h3>
+<span class="lab">一句講完</span>
+<p>FIRST(α) = α 推得出嘅字串<b>第一個 terminal</b> 可以係乜。如果 α 可以推成空，ε 都喺入面。</p>
+<span class="lab why">點解要咁做</span>
+<p>Parser 見到 lookahead <code>(</code>，要知 E 嘅邊條 production 會以 <code>(</code> 開頭。FIRST 就係呢個「開頭字表」。</p>
+<span class="lab pic">圖解：FIRST(X₁X₂X₃) 點睇</span>
+<figure class="fig"><svg viewBox="0 0 360 140" role="img" aria-label="FIRST of sequence" style="max-width:360px">
+<defs><marker id="f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<rect x="10" y="20" width="90" height="34" rx="6" class="fmap"/><text x="55" y="42" text-anchor="middle">X₁</text>
+<rect x="135" y="20" width="90" height="34" rx="6" class="fmap"/><text x="180" y="42" text-anchor="middle">X₂</text>
+<rect x="260" y="20" width="90" height="34" rx="6" class="fmap"/><text x="305" y="42" text-anchor="middle">X₃</text>
+<line x1="102" y1="37" x2="133" y2="37" class="arr" marker-end="url(#f1)"/><line x1="227" y1="37" x2="258" y2="37" class="arr" marker-end="url(#f1)"/>
+<text x="117" y="72" text-anchor="middle" font-size="11">X₁ 有 ε</text><text x="117" y="86" text-anchor="middle" font-size="11">先睇 X₂</text>
+<text x="242" y="72" text-anchor="middle" font-size="11">X₂ 都有 ε</text><text x="242" y="86" text-anchor="middle" font-size="11">先睇 X₃</text>
+<rect x="60" y="102" width="240" height="30" rx="6" class="facc"/><text x="180" y="122" text-anchor="middle" font-size="12">全部都有 ε ⇒ 先加 ε</text>
+</svg><figcaption>由左向右，遇到冇 ε 嗰個就停</figcaption></figure>
+<ol class="steps"><li><b>Terminal</b>：FIRST(a) = {a}。</li>
+<li><b>\(X \to \varepsilon\)</b>：ε 入 FIRST(X)。</li>
+<li><b>\(X \to Y_1Y_2\dots Y_k\)</b>：加 FIRST(Y₁) − ε；如果 Y₁ 有 ε，再加 FIRST(Y₂) − ε……全部 Y 都有 ε 先加 ε。</li>
+<li>重複直到冇嘢可以再加。</li></ol>
+<span class="lab eg">例子：G<sub>algo</sub>（slide 09-III p.22）</span>
+<div class="fx">$$\begin{aligned} E &\to TE' & E' &\to +TE' \mid \varepsilon \\ T &\to FT' & T' &\to *FT' \mid \varepsilon \\ F &\to (E) \mid \texttt{id} \end{aligned}$$</div>
+<ol class="steps"><li>F 兩條都以 terminal 開頭：FIRST(F) = { (, id }。</li>
+<li>T → FT'：F 冇 ε，所以 FIRST(T) = FIRST(F) = { (, id }。同理 FIRST(E) = { (, id }。</li>
+<li>E' → +TE' | ε：FIRST(E') = { +, ε }；T' 同理：{ *, ε }。</li></ol>
+<span class="lab trap">易錯</span>
+<ul><li>\(X \to Y_1 Y_2\)，Y₁ 冇 ε，就<b>唔好</b>加 FIRST(Y₂)。</li>
+<li>2025 C.2 嗰種仲要寫 <b>production 右邊</b>嘅 FIRST，例如 FIRST(L/)，唔好淨係寫 non-terminal 嘅。</li></ul>
+</div>
+
+<div class="concept" id="follow">
+<h3>11. FOLLOW set</h3>
+<span class="lab">一句講完</span>
+<p>FOLLOW(A) = 喺某個 sentential form 入面，<b>緊接住 A 後面</b>可以出現嘅 terminal；A 可以喺最尾就加 $。</p>
+<span class="lab why">點解要咁做</span>
+<p>A 可以變 ε 嗰陣，lookahead 其實係 A 後面嗰樣嘢。例如 E' → ε：見到 <code>)</code> 或者 <code>$</code> 就應該揀 ε，因為 E' 之後係跟住呢啲。</p>
+<span class="lab pic">圖解：三條規則</span>
+<figure class="fig"><svg viewBox="0 0 370 190" role="img" aria-label="FOLLOW rules" style="max-width:370px">
+<rect x="10" y="10" width="350" height="44" rx="8" class="facc"/><text x="20" y="30" font-size="12" font-weight="700">規則 1</text><text x="20" y="46" font-size="12">Start symbol：$ ∈ FOLLOW(S)</text>
+<rect x="10" y="64" width="350" height="54" rx="8" class="fmap"/><text x="20" y="84" font-size="12" font-weight="700">規則 2：A → α B β</text><text x="20" y="102" font-size="12">FIRST(β) − ε 入 FOLLOW(B)（睇 B 右邊）</text>
+<rect x="10" y="128" width="350" height="54" rx="8" class="fred"/><text x="20" y="148" font-size="12" font-weight="700">規則 3：A → α B，或 β ⇒* ε</text><text x="20" y="166" font-size="12">FOLLOW(A) 全部入 FOLLOW(B)（B 喺尾，繼承老豆）</text>
+</svg></figure>
+<span class="lab eg">例子：G<sub>algo</sub> 逐步</span>
+<ol class="steps"><li>規則 1：FOLLOW(E) = { $ }。</li>
+<li>F → (E)：E 後面係 )，FOLLOW(E) = { $, ) }。</li>
+<li>E → TE'：E' 喺尾 ⇒ FOLLOW(E') ⊇ FOLLOW(E) = { $, ) }。</li>
+<li>E → TE'：T 後面係 E'，FIRST(E') − ε = { + } 入 FOLLOW(T)；E' 有 ε ⇒ FOLLOW(E) 都入 ⇒ FOLLOW(T) = { +, $, ) }。</li>
+<li>T → FT'：FOLLOW(T') = FOLLOW(T) = { +, $, ) }；F 後面係 T'，加 { * }，T' 有 ε 再加 FOLLOW(T) ⇒ FOLLOW(F) = { *, +, $, ) }。</li></ol>
+<span class="lab trap">易錯</span>
+<ul><li>FOLLOW <b>永遠冇 ε</b>。</li>
+<li>規則 3 方向：係 FOLLOW(<b>A</b>) 入 FOLLOW(<b>B</b>)（老豆俾仔），唔係倒轉。</li>
+<li>做完一輪要再檢查，因為 FOLLOW(A) 之後可能變大，要再傳落去。</li></ul>
+</div>
+
+<div class="concept" id="table">
+<h3>12. LL(1) grammar 同 parsing table</h3>
+<span class="lab">一句講完</span>
+<p>Table M[A, a] = 「stack 頂係 A、lookahead 係 a 嗰陣用邊條 production」。每格最多一條 ⇒ grammar 係 <b>LL(1)</b>。</p>
+<ol class="steps"><li>每條 \(A \to \alpha\)：FIRST(α) 入面每個 terminal a，填 M[A, a] = \(A \to \alpha\)。</li>
+<li>如果 ε ∈ FIRST(α)：FOLLOW(A) 入面每個 b（包括 $），填 M[A, b] = \(A \to \alpha\)。</li>
+<li>冇填嘅格 = error（留空）。</li></ol>
+<span class="lab why">LL(1) 嘅三個條件</span>
+<p>任何 \(A \to \alpha \mid \beta\)：(1) α、β 唔可以以同一個 terminal 開頭；(2) 最多一個可以變 ε；(3) 如果 β ⇒* ε，α 唔可以以 FOLLOW(A) 入面嘅 terminal 開頭。三條其實就係「table 冇一格有兩條」。</p>
+<span class="lab pic">圖解：G<sub>algo</sub> 嘅 table（slide 09-III p.29）</span>
+<div class="tw"><table class="nostack"><tr><th></th><th class="c">id</th><th class="c">+</th><th class="c">*</th><th class="c">(</th><th class="c">)</th><th class="c">$</th></tr>
+<tr><td>E</td><td>E → TE'</td><td></td><td></td><td>E → TE'</td><td></td><td></td></tr>
+<tr><td>E'</td><td></td><td>E' → +TE'</td><td></td><td></td><td>E' → ε</td><td>E' → ε</td></tr>
+<tr><td>T</td><td>T → FT'</td><td></td><td></td><td>T → FT'</td><td></td><td></td></tr>
+<tr><td>T'</td><td></td><td>T' → ε</td><td>T' → *FT'</td><td></td><td>T' → ε</td><td>T' → ε</td></tr>
+<tr><td>F</td><td>F → id</td><td></td><td></td><td>F → (E)</td><td></td><td></td></tr></table></div>
+<p>E' → ε 填喺 FOLLOW(E') = { ), $ }；T' → ε 填喺 FOLLOW(T') = { +, ), $ }。</p>
+<span class="lab eg">例子：唔係 LL(1)（dangling else）</span>
+<p>\(S \to iEtSS' \mid a\)，\(S' \to eS \mid \varepsilon\)，\(E \to b\)。FOLLOW(S') = { e, $ }，所以 M[S', e] 同時有 \(S' \to eS\)（FIRST）同 \(S' \to \varepsilon\)（FOLLOW）⇒ <b>conflict，唔係 LL(1)</b>。</p>
+<span class="lab trap">易錯</span>
+<ul><li>答「唔係 LL(1)」一定要寫出<b>邊一格</b>、<b>邊兩條</b> production。</li>
+<li>Left recursive 或者 ambiguous 嘅 grammar 一定唔係 LL(1)。</li></ul>
+</div>
+
+<div class="concept" id="trace">
+<h3>13. Table-driven predictive parsing（trace）</h3>
+<span class="lab">一句講完</span>
+<p>一個 stack + input buffer + table。Stack 一開始係 <code>S $</code>（S 喺頂），input 係 <code>w $</code>。</p>
+<span class="lab pic">圖解：每一步點決定</span>
+<figure class="fig"><svg viewBox="0 0 370 200" role="img" aria-label="LL1 driver loop" style="max-width:370px">
+<defs><marker id="t1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<rect x="110" y="8" width="150" height="30" rx="8" class="bx"/><text x="185" y="28" text-anchor="middle" font-size="12">X = stack 頂，a = input 頭</text>
+<line x1="185" y1="40" x2="185" y2="58" class="arr" marker-end="url(#t1)"/>
+<polygon points="185,60 255,82 185,104 115,82" class="bx"/><text x="185" y="86" text-anchor="middle" font-size="12">X 係乜？</text>
+<line x1="115" y1="82" x2="68" y2="122" class="arr" marker-end="url(#t1)"/><line x1="185" y1="104" x2="185" y2="122" class="arr" marker-end="url(#t1)"/><line x1="255" y1="82" x2="302" y2="122" class="arr" marker-end="url(#t1)"/>
+<rect x="8" y="124" width="120" height="66" rx="8" class="fmap"/><text x="68" y="142" text-anchor="middle" font-size="12" font-weight="700">X = a</text><text x="68" y="160" text-anchor="middle" font-size="11">pop，input 前進</text><text x="68" y="176" text-anchor="middle" font-size="11">（match）</text>
+<rect x="134" y="124" width="102" height="66" rx="8" class="facc"/><text x="185" y="142" text-anchor="middle" font-size="12" font-weight="700">Non-terminal</text><text x="185" y="160" text-anchor="middle" font-size="11">查 M[X, a]</text><text x="185" y="176" text-anchor="middle" font-size="11">pop，倒轉 push</text>
+<rect x="242" y="124" width="120" height="66" rx="8" class="fred"/><text x="302" y="142" text-anchor="middle" font-size="12" font-weight="700">X = $ = a</text><text x="302" y="160" text-anchor="middle" font-size="11">accept</text><text x="302" y="176" text-anchor="middle" font-size="11">（其他情況 error）</text>
+</svg><figcaption>重複到 accept 或者 error</figcaption></figure>
+<span class="lab eg">例子：slide 嘅 id + id * id（Python 核對）</span>
+<div class="tw"><table class="nostack"><tr><th>Matched</th><th>Stack</th><th>Input</th><th>Action</th></tr>
+<tr><td></td><td>E $</td><td>id + id * id $</td><td>E → TE'</td></tr>
+<tr><td></td><td>T E' $</td><td>id + id * id $</td><td>T → FT'</td></tr>
+<tr><td></td><td>F T' E' $</td><td>id + id * id $</td><td>F → id</td></tr>
+<tr><td></td><td>id T' E' $</td><td>id + id * id $</td><td>match id</td></tr>
+<tr><td>id</td><td>T' E' $</td><td>+ id * id $</td><td>T' → ε</td></tr>
+<tr><td>id</td><td>E' $</td><td>+ id * id $</td><td>E' → +TE'</td></tr>
+<tr><td>id</td><td>+ T E' $</td><td>+ id * id $</td><td>match +</td></tr>
+<tr><td>id +</td><td>T E' $</td><td>id * id $</td><td>T → FT'</td></tr>
+<tr><td>id +</td><td>F T' E' $</td><td>id * id $</td><td>F → id</td></tr>
+<tr><td>id +</td><td>id T' E' $</td><td>id * id $</td><td>match id</td></tr>
+<tr><td>id + id</td><td>T' E' $</td><td>* id $</td><td>T' → *FT'</td></tr>
+<tr><td>id + id</td><td>* F T' E' $</td><td>* id $</td><td>match *</td></tr>
+<tr><td>id + id *</td><td>F T' E' $</td><td>id $</td><td>F → id</td></tr>
+<tr><td>id + id *</td><td>id T' E' $</td><td>id $</td><td>match id</td></tr>
+<tr><td>id + id * id</td><td>T' E' $</td><td>$</td><td>T' → ε</td></tr>
+<tr><td>id + id * id</td><td>E' $</td><td>$</td><td>E' → ε</td></tr>
+<tr><td>id + id * id</td><td>$</td><td>$</td><td>accept</td></tr></table></div>
+<p>Stack 寫法：<b>左邊係頂</b>。用 X → Y₁Y₂Y₃ 時，pop X，push Y₃、Y₂、Y₁（倒轉），咁 Y₁ 先會喺頂。</p>
+<span class="lab trap">易錯</span>
+<ul><li>用 ε production 時只係 pop，<b>唔 push 任何嘢</b>，input 亦唔郁。</li>
+<li>Match 嗰行 input 先前進；查 table 嗰行 input 唔變。</li>
+<li>Matched 欄 = 已經食咗嘅 input，Matched + Stack（去咗 $）永遠等於目前嘅 leftmost sentential form，可以用嚟自己檢查。</li></ul>
+</div>
+
+<div class="concept" id="lrp">
+<h3>14. Bottom-up：shift-reduce 同 handle（識認就得）</h3>
+<span class="lab">一句講完</span>
+<p>由左到右將 token <b>shift</b> 入 stack；stack 頂出現某條 production 嘅右邊（叫 <b>handle</b>）就 <b>reduce</b> 做左邊。最後 stack 剩 start symbol 就 accept。</p>
+<span class="lab pic">圖解：S → aSB | d，B → b，string aaadbbb（2024 Q8）</span>
+<figure class="fig"><div class="scroll"><pre><code>aaa<b class="k">d</b>bbb   reduce d → S      (1)
+aaaS<b class="k">b</b>bb   reduce b → B      (2)
+aa<b class="k">aSB</b>bb   reduce aSB → S    (3)
+aaS<b class="k">b</b>b    reduce b → B      (4)
+a<b class="k">aSB</b>b    reduce aSB → S    (5)
+aS<b class="k">b</b>     reduce b → B      (6)
+<b class="k">aSB</b>      reduce aSB → S    (7)
+S        accept：共 7 次 reduction</code></pre></div><figcaption>橙色 = 嗰一步嘅 handle</figcaption></figure>
+<span class="lab eg">例子：handle（2024 Q7）</span>
+<p>\(E \to E + n \mid E * n \mid n\)，句子 n + n * n。Rightmost derivation 倒轉：n + n * n →（handle 第一個 n）E + n * n →（handle E + n）E * n →（handle E * n）E。所以 handles 依次係 <b>n、E + n、E * n</b>。</p>
+<span class="lab trap">易錯</span>
+<p>Handle 唔係「任何 match 到右邊嘅嘢」，而係 rightmost derivation 倒轉嗰一步用嘅嗰段。今年 slides 只喺 09-I p.21 提過 bottom-up，考到機會低。</p>
+</div>
+
+<h2 id="demo">三、完整示範：2025 C.2（16.5 分）</h2>
+<div class="key"><b>一分鐘重點</b><ul><li>一步步跟：先 FIRST（non-terminal 同右邊）→ FOLLOW → table。答案全部用 ll1.py 核對。</li><li>呢題嘅陷阱：L 可以變 ε，所以 FIRST(X) 有 <code>/</code>。</li></ul></div>
+<div class="fx">$$\begin{aligned} X &\to L\,/ & L &\to I\,L \mid \varepsilon \\ I &\to S \mid A & S &\to\, \lt \texttt{id} \gt L\,/ \\ A &\to \texttt{id} = V & V &\to \texttt{str} \mid \texttt{num} \end{aligned}$$</div>
+<p>（str = string、num = number，為咗手機放得落先縮寫。）佢其實係一個迷你 XML：<code>&lt;tag&gt; … /</code> 係 S（element），<code>id = value</code> 係 A（attribute）。</p>
+<h3>Step 1：FIRST</h3>
+<ol class="steps"><li><b>最底層先</b>：FIRST(V) = { string, number }；FIRST(A) = { id }（A 以 id 開頭）；FIRST(S) = { &lt; }。</li>
+<li>I → S | A：FIRST(I) = { &lt;, id }。</li>
+<li>L → IL | ε：FIRST(L) = FIRST(I) ∪ {ε} = { &lt;, id, ε }。</li>
+<li>X → L/：L 有 ε，所以要加埋 FIRST(/) ⇒ FIRST(X) = { &lt;, id, / }。<b>冇 ε</b>，因為 / 唔會消失。</li></ol>
+<div class="tw"><table class="nostack"><tr><th>題號</th><th>問</th><th>答</th></tr>
+<tr><td>C.2.1.1</td><td>FIRST(X)</td><td>{ &lt;, id, / }</td></tr><tr><td>C.2.1.2</td><td>FIRST(L)</td><td>{ &lt;, id, ε }</td></tr>
+<tr><td>C.2.1.3</td><td>FIRST(I)</td><td>{ &lt;, id }</td></tr><tr><td>C.2.1.4</td><td>FIRST(S)</td><td>{ &lt; }</td></tr>
+<tr><td>C.2.1.5</td><td>FIRST(A)</td><td>{ id }</td></tr><tr><td>C.2.1.6</td><td>FIRST(V)</td><td>{ string, number }</td></tr>
+<tr><td>C.2.1.7</td><td>FIRST(L/)</td><td>{ &lt;, id, / }</td></tr><tr><td>C.2.1.8</td><td>FIRST(IL)</td><td>{ &lt;, id }</td></tr>
+<tr><td>C.2.1.9</td><td>FIRST(ε)</td><td>{ ε }</td></tr><tr><td>C.2.1.10</td><td>FIRST(S)</td><td>{ &lt; }</td></tr>
+<tr><td>C.2.1.11</td><td>FIRST(A)</td><td>{ id }</td></tr><tr><td>C.2.1.12</td><td>FIRST(&lt;id&gt;L/)</td><td>{ &lt; }</td></tr>
+<tr><td>C.2.1.13</td><td>FIRST(id = V)</td><td>{ id }</td></tr><tr><td>C.2.1.14</td><td>FIRST(string)</td><td>{ string }</td></tr>
+<tr><td>C.2.1.15</td><td>FIRST(number)</td><td>{ number }</td></tr></table></div>
+<h3>Step 2：FOLLOW</h3>
+<ol class="steps"><li>X 係 start：FOLLOW(X) = { $ }。X 冇出現喺任何右邊，所以就係咁多。</li>
+<li>L 出現喺 X → L/ 同 S → &lt;id&gt;L/：後面都係 / ⇒ FOLLOW(L) ⊇ { / }。L → IL 嘅 L 喺尾，FOLLOW(L) 入 FOLLOW(L)，冇新嘢。FOLLOW(L) = { / }。</li>
+<li>L → I L：I 後面係 L，FIRST(L) − ε = { &lt;, id }；L 有 ε ⇒ 加 FOLLOW(L) = { / }。FOLLOW(I) = { &lt;, id, / }。</li>
+<li>I → S、I → A：S、A 喺尾 ⇒ FOLLOW(S) = FOLLOW(A) = FOLLOW(I) = { &lt;, id, / }。</li>
+<li>A → id = V：V 喺尾 ⇒ FOLLOW(V) = FOLLOW(A) = { &lt;, id, / }。</li></ol>
+<div class="tw"><table class="nostack"><tr><th>題號</th><th>FOLLOW</th><th>答</th></tr>
+<tr><td>C.2.2.1</td><td>FOLLOW(X)</td><td>{ $ }</td></tr><tr><td>C.2.2.2</td><td>FOLLOW(L)</td><td>{ / }</td></tr>
+<tr><td>C.2.2.3</td><td>FOLLOW(I)</td><td>{ &lt;, id, / }</td></tr><tr><td>C.2.2.4</td><td>FOLLOW(S)</td><td>{ &lt;, id, / }</td></tr>
+<tr><td>C.2.2.5</td><td>FOLLOW(A)</td><td>{ &lt;, id, / }</td></tr><tr><td>C.2.2.6</td><td>FOLLOW(V)</td><td>{ &lt;, id, / }</td></tr></table></div>
+<h3>Step 3：Parsing table（C.2.3）</h3>
+<div class="tw"><table class="nostack"><tr><th></th><th class="c">&lt;</th><th class="c">&gt;</th><th class="c">=</th><th class="c">id</th><th class="c">string</th><th class="c">number</th><th class="c">/</th><th class="c">$</th></tr>
+<tr><td>X</td><td>X → L/</td><td></td><td></td><td>X → L/</td><td></td><td></td><td>X → L/</td><td></td></tr>
+<tr><td>L</td><td>L → IL</td><td></td><td></td><td>L → IL</td><td></td><td></td><td>L → ε</td><td></td></tr>
+<tr><td>I</td><td>I → S</td><td></td><td></td><td>I → A</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>S</td><td>S → &lt;id&gt;L/</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>A</td><td></td><td></td><td></td><td>A → id=V</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>V</td><td></td><td></td><td></td><td></td><td>V → string</td><td>V → number</td><td></td><td></td></tr></table></div>
+<p>L → ε 只填喺 FOLLOW(L) = { / }。每格最多一條 ⇒ 確認係 LL(1)。<code>&gt;</code>、<code>=</code>、<code>$</code> 三欄全空：呢啲 terminal 永遠唔會喺「要揀 production」嘅時候做 lookahead。</p>
+<div class="memo"><b>記法</b>考試見到「FIRST of right-hand side」：直接由 non-terminal 嘅答案抄，但 \(X \to L/\) 呢種「前面可以 ε」嘅要再加後面。</div>
+
+<h2 id="past">四、Past paper 全答</h2>
+
+<div class="practice"><span class="src">2025 C.3 · 12.5 分 · 09-III p.27–32</span>
+<h4>用 table 表 parse <code>(id)$</code>，同時砌 parse tree</h4>
+<div class="tw"><table class="nostack"><tr><th>Matched</th><th>Stack</th><th>Input</th><th>ip</th><th>X</th><th>Production</th></tr>
+<tr><td></td><td>E $</td><td>( id ) $</td><td>(</td><td>E</td><td>E → TE'</td></tr>
+<tr><td></td><td>T E' $</td><td>( id ) $</td><td>(</td><td>T</td><td>T → FT'</td></tr>
+<tr><td></td><td>F T' E' $</td><td>( id ) $</td><td>(</td><td>F</td><td>F → (E)</td></tr>
+<tr><td></td><td>( E ) T' E' $</td><td>( id ) $</td><td>(</td><td>(</td><td>match (</td></tr>
+<tr><td>(</td><td>E ) T' E' $</td><td>id ) $</td><td>id</td><td>E</td><td>E → TE'</td></tr>
+<tr><td>(</td><td>T E' ) T' E' $</td><td>id ) $</td><td>id</td><td>T</td><td>T → FT'</td></tr>
+<tr><td>(</td><td>F T' E' ) T' E' $</td><td>id ) $</td><td>id</td><td>F</td><td>F → id</td></tr>
+<tr><td>(</td><td>id T' E' ) T' E' $</td><td>id ) $</td><td>id</td><td>id</td><td>match id</td></tr>
+<tr><td>( id</td><td>T' E' ) T' E' $</td><td>) $</td><td>)</td><td>T'</td><td>T' → ε</td></tr>
+<tr><td>( id</td><td>E' ) T' E' $</td><td>) $</td><td>)</td><td>E'</td><td>E' → ε</td></tr>
+<tr><td>( id</td><td>) T' E' $</td><td>) $</td><td>)</td><td>)</td><td>match )</td></tr>
+<tr><td>( id )</td><td>T' E' $</td><td>$</td><td>$</td><td>T'</td><td>T' → ε</td></tr>
+<tr><td>( id )</td><td>E' $</td><td>$</td><td>$</td><td>E'</td><td>E' → ε</td></tr>
+<tr><td>( id )</td><td>$</td><td>$</td><td>$</td><td>$</td><td>accept</td></tr></table></div>
+<p>Parse tree 每用一條 production 就喺 X 下面加仔女；最後成棵樹係：</p>
+<figure class="fig"><svg viewBox="0 0 330 290" role="img" aria-label="parse tree for (id)" style="max-width:330px">
+<g class="ln"><line x1="165" y1="24" x2="110" y2="56"/><line x1="165" y1="24" x2="250" y2="56"/>
+<line x1="110" y1="68" x2="70" y2="100"/><line x1="110" y1="68" x2="160" y2="100"/><line x1="250" y1="68" x2="250" y2="94"/><line x1="160" y1="112" x2="160" y2="138"/>
+<line x1="70" y1="112" x2="30" y2="146"/><line x1="70" y1="112" x2="70" y2="146"/><line x1="70" y1="112" x2="110" y2="146"/>
+<line x1="70" y1="158" x2="40" y2="190"/><line x1="70" y1="158" x2="110" y2="190"/><line x1="110" y1="202" x2="110" y2="226"/>
+<line x1="40" y1="202" x2="20" y2="232"/><line x1="40" y1="202" x2="60" y2="232"/><line x1="20" y1="244" x2="20" y2="268"/><line x1="60" y1="244" x2="60" y2="268"/></g>
+<g text-anchor="middle" font-weight="700" font-size="14"><text x="165" y="20" class="tacc">E</text><text x="110" y="66" class="tacc">T</text><text x="250" y="66" class="tacc">E'</text><text x="250" y="108" font-weight="400">ε</text>
+<text x="70" y="110" class="tacc">F</text><text x="160" y="110" class="tacc">T'</text><text x="160" y="152" font-weight="400">ε</text>
+<text x="30" y="158">(</text><text x="70" y="156" class="tacc">E</text><text x="110" y="158">)</text>
+<text x="40" y="200" class="tacc">T</text><text x="110" y="200" class="tacc">E'</text><text x="110" y="240" font-weight="400">ε</text>
+<text x="20" y="242" class="tacc">F</text><text x="60" y="242" class="tacc">T'</text><text x="20" y="282">id</text><text x="60" y="282" font-weight="400">ε</text></g>
+</svg><figcaption>葉由左到右：( id ) 加幾個 ε</figcaption></figure>
+<p><b>記法</b>：每個 ε production 都要喺樹度畫一個 ε 葉；總共 4 個 ε（T'、E' 喺括號入面同外面各一）。</p>
+</div>
+
+<div class="practice"><span class="src">2023 Q9 · 30 分</span>
+<h4>S → Aa | bAc | Bd，A → d | ε，B → dc | ε</h4>
+<details class="ans"><summary>睇答案（ll1.py 核對）</summary><div>
+<p>(a) FIRST(A) = { d, ε }；FIRST(B) = { d, ε }；FIRST(S) = { a, b, d }（Aa：A 有 ε 所以有 a 同 d；bAc：b；Bd：d）。</p>
+<p>(b) FOLLOW(S) = { $ }；FOLLOW(A) = { a, c }（S → Aa、S → bAc）；FOLLOW(B) = { d }（S → Bd）。</p>
+<div class="tw"><table class="nostack"><tr><th></th><th class="c">a</th><th class="c">b</th><th class="c">c</th><th class="c">d</th><th class="c">$</th></tr>
+<tr><td>S</td><td>S → Aa</td><td>S → bAc</td><td></td><td><b>S → Aa<br>S → Bd</b></td><td></td></tr>
+<tr><td>A</td><td>A → ε</td><td></td><td>A → ε</td><td>A → d</td><td></td></tr>
+<tr><td>B</td><td></td><td></td><td></td><td><b>B → dc<br>B → ε</b></td><td></td></tr></table></div>
+<p>(c) <b>唔係 LL(1)</b>：M[S, d] 有 S → Aa（FIRST(Aa) 有 d）同 S → Bd（FIRST(Bd) 有 d）；M[B, d] 有 B → dc（FIRST）同 B → ε（FOLLOW(B) = { d }）。</p>
+</div></details></div>
+
+<div class="practice"><span class="src">2024 Q14 · 30 分</span>
+<h4>S → aA | bA | cB | dB，A → Aa | Ad | d，B → Ba | Bb | C，C → cC | ε</h4>
+<details class="ans"><summary>睇答案（ll1.py 核對）</summary><div>
+<p>(a) A、B 有 direct left recursion：</p>
+<div class="fx">$$\begin{aligned} A &\to d\,A' & A' &\to a A' \mid d A' \mid \varepsilon \\ B &\to C\,B' & B' &\to a B' \mid b B' \mid \varepsilon \end{aligned}$$</div>
+<p>(b) <b>唔使 left factoring</b>：S 四條以 a、b、c、d 開頭，各唔同；A'、B'、C 嘅選擇亦冇共同開頭。</p>
+<div class="tw"><table class="nostack"><tr><th></th><th>FIRST</th><th>FOLLOW</th></tr>
+<tr><td>S</td><td>{ a, b, c, d }</td><td>{ $ }</td></tr><tr><td>A</td><td>{ d }</td><td>{ $ }</td></tr>
+<tr><td>A'</td><td>{ a, d, ε }</td><td>{ $ }</td></tr><tr><td>B</td><td>{ c, a, b, ε }</td><td>{ $ }</td></tr>
+<tr><td>B'</td><td>{ a, b, ε }</td><td>{ $ }</td></tr><tr><td>C</td><td>{ c, ε }</td><td>{ a, b, $ }</td></tr></table></div>
+<p>FIRST(B) = FIRST(CB')：C 有 ε，所以加埋 FIRST(B')；兩個都有 ε ⇒ B 都有 ε。FOLLOW(C)：B → CB'，FIRST(B') − ε = { a, b }，B' 有 ε 再加 FOLLOW(B) = { $ }。</p>
+<div class="tw"><table class="nostack"><tr><th></th><th class="c">a</th><th class="c">b</th><th class="c">c</th><th class="c">d</th><th class="c">$</th></tr>
+<tr><td>S</td><td>S → aA</td><td>S → bA</td><td>S → cB</td><td>S → dB</td><td></td></tr>
+<tr><td>A</td><td></td><td></td><td></td><td>A → dA'</td><td></td></tr>
+<tr><td>A'</td><td>A' → aA'</td><td></td><td></td><td>A' → dA'</td><td>A' → ε</td></tr>
+<tr><td>B</td><td>B → CB'</td><td>B → CB'</td><td>B → CB'</td><td></td><td>B → CB'</td></tr>
+<tr><td>B'</td><td>B' → aB'</td><td>B' → bB'</td><td></td><td></td><td>B' → ε</td></tr>
+<tr><td>C</td><td>C → ε</td><td>C → ε</td><td>C → cC</td><td></td><td>C → ε</td></tr></table></div>
+<p>(e) 每格最多一條 ⇒ <b>係 LL(1)</b>。</p>
+</div></details></div>
+
+<div class="practice"><span class="src">2017s1 Q6 · 25 分</span>
+<h4>E → TE'，E' → ATE' | ε，T → FT'，T' → MFT' | ε，F → (E) | id，A → + | −，M → * | /</h4>
+<details class="ans"><summary>睇答案（ll1.py 核對）</summary><div>
+<div class="tw"><table class="nostack"><tr><th></th><th>FIRST</th><th>FOLLOW</th></tr>
+<tr><td>E</td><td>{ (, id }</td><td>{ ), $ }</td></tr><tr><td>E'</td><td>{ +, −, ε }</td><td>{ ), $ }</td></tr>
+<tr><td>T</td><td>{ (, id }</td><td>{ +, −, ), $ }</td></tr><tr><td>T'</td><td>{ *, /, ε }</td><td>{ +, −, ), $ }</td></tr>
+<tr><td>F</td><td>{ (, id }</td><td>{ *, /, +, −, ), $ }</td></tr><tr><td>A</td><td>{ +, − }</td><td>{ (, id }</td></tr>
+<tr><td>M</td><td>{ *, / }</td><td>{ (, id }</td></tr></table></div>
+<div class="tw"><table class="nostack"><tr><th></th><th class="c">id</th><th class="c">+</th><th class="c">−</th><th class="c">*</th><th class="c">/</th><th class="c">(</th><th class="c">)</th><th class="c">$</th></tr>
+<tr><td>E</td><td>TE'</td><td></td><td></td><td></td><td></td><td>TE'</td><td></td><td></td></tr>
+<tr><td>E'</td><td></td><td>ATE'</td><td>ATE'</td><td></td><td></td><td></td><td>ε</td><td>ε</td></tr>
+<tr><td>T</td><td>FT'</td><td></td><td></td><td></td><td></td><td>FT'</td><td></td><td></td></tr>
+<tr><td>T'</td><td></td><td>ε</td><td>ε</td><td>MFT'</td><td>MFT'</td><td></td><td>ε</td><td>ε</td></tr>
+<tr><td>F</td><td>id</td><td></td><td></td><td></td><td></td><td>(E)</td><td></td><td></td></tr>
+<tr><td>A</td><td></td><td>+</td><td>−</td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>M</td><td></td><td></td><td></td><td>*</td><td>/</td><td></td><td></td><td></td></tr></table></div>
+<p>（表入面只寫右邊，考試要寫成 E → TE' 全條。）冇 conflict ⇒ <b>係 LL(1)</b>。FOLLOW(A) = FIRST(T) = { (, id }，因為 E' → A T E' 入面 A 後面係 T。</p>
+</div></details></div>
+
+<div class="practice"><span class="src">2017s1 Q5 · 15 分</span>
+<h4>L = { c<sup>m+1</sup> a<sup>p</sup> c<sup>2m</sup> b<sup>n</sup> a<sup>2n+1</sup> | m &gt; 0, p ≥ 1, n ≥ 1 }</h4>
+<details class="ans"><summary>睇答案（Python 窮舉長度 ≤ 16 嘅字串核對）</summary><div>
+<p>(i) 拆三段：<code>c</code> + （c<sup>m</sup> a<sup>p</sup> c<sup>2m</sup>）+（b<sup>n</sup> a<sup>2n+1</sup>）。</p>
+<div class="fx">$$\begin{aligned} S &\to c\,C\,B \\ C &\to c\,C\,cc \mid c\,P\,cc \\ P &\to a\,P \mid a \\ B &\to b\,B\,aa \mid b\,aaa \end{aligned}$$</div>
+<p>C 每層前面 1 個 c、後面 2 個 c，最少一層（m &gt; 0）；P 係 a<sup>p</sup>（p ≥ 1）；B 每層前面 1 個 b、後面 2 個 a，最入面 baaa（n = 1 時 a<sup>3</sup>）。</p>
+<p>(ii) Left factoring（C、P、B 都有共同開頭）：</p>
+<div class="fx">$$\begin{aligned} C &\to c\,C' & C' &\to C\,cc \mid P\,cc \\ P &\to a\,P' & P' &\to P \mid \varepsilon \\ B &\to b\,B' & B' &\to B\,aa \mid aaa \end{aligned}$$</div>
+<p>(iii) Recursive descent：每個 non-terminal 一個 function，用 lookahead 揀：C' 見 c 行 C cc、見 a 行 P cc；P' 見 a 行 P，否則 ε；B' 見 b 行 B aa、見 a 行 aaa。B／B' 嘅 code 已經喺<a href="#notes">概念 7</a> 寫好，其餘一樣寫法；main 最後檢查 <code>lookahead == '$'</code>。</p>
+</div></details></div>
+
+<div class="practice"><span class="src">2018 Q6 · 20 分</span>
+<h4>S → aSMNb | a | ε，M → S | b，N → M | a</h4>
+<details class="ans"><summary>睇答案</summary><div>
+<p>題目冇指定句子，自己揀一個，例如 <b>aabab</b>：</p>
+<p>Leftmost（S → a、M → b、N → a）：</p><pre><code>S ⇒ aSMNb ⇒ aaMNb ⇒ aabNb ⇒ aabab</code></pre>
+<p>Parse tree：root S 有五個仔 a、S、M、N、b；第二個 S → a；M → b；N → a。</p>
+<p>FIRST（所有 symbol，ll1.py 核對）：FIRST(a) = { a }、FIRST(b) = { b }、FIRST(S) = { a, ε }、FIRST(M) = { a, b, ε }（M → S 帶入 a 同 ε，M → b）、FIRST(N) = { a, b, ε }（N → M）。</p>
+</div></details></div>
+
+<div class="practice"><span class="src">2017 Q8 · 15 分</span>
+<h4>expr → expr + expr | expr * expr | (expr) | −expr | id，句子 −(id + id)</h4>
+<details class="ans"><summary>睇答案</summary><div>
+<p>(1) Leftmost derivation 見<a href="#notes">概念 3</a>。(2) Parse tree：expr → − expr；expr → ( expr )；expr → expr + expr；兩個 expr → id。</p>
+<p>(3) <b>Ambiguous</b>：例如 id + id * id 有兩棵 parse tree（<a href="#amb">概念 5</a> 嘅圖），亦即有兩個唔同嘅 leftmost derivation：</p>
+<pre><code>expr ⇒ expr + expr ⇒ id + expr ⇒ id + expr * expr ⇒ id + id * expr ⇒ id + id * id
+expr ⇒ expr * expr ⇒ expr + expr * expr ⇒ id + expr * expr ⇒ id + id * expr ⇒ id + id * id</code></pre>
+</div></details></div>
+
+<div class="practice"><span class="src">2024 Q13 · 10 分（shift-reduce，識認）</span>
+<h4>id @ id &amp; id ~ id # id；@、~ 高過 &amp;、#；全部 left-associative</h4>
+<details class="ans"><summary>睇答案（Python 模擬 operator precedence）</summary><div>
+<div class="tw"><table class="nostack"><tr><th>Stack</th><th>Input</th><th>Action</th></tr>
+<tr><td>$</td><td>id @ id &amp; id ~ id # id $</td><td>shift id</td></tr>
+<tr><td>$ id</td><td>@ id &amp; id ~ id # id $</td><td>reduce E → id</td></tr>
+<tr><td>$ E</td><td>@ id &amp; id ~ id # id $</td><td>shift @</td></tr>
+<tr><td>$ E @</td><td>id &amp; id ~ id # id $</td><td>shift id</td></tr>
+<tr><td>$ E @ id</td><td>&amp; id ~ id # id $</td><td>reduce E → id</td></tr>
+<tr><td>$ E @ E</td><td>&amp; id ~ id # id $</td><td>reduce E → E @ E（@ 高過 &amp;）</td></tr>
+<tr><td>$ E</td><td>&amp; id ~ id # id $</td><td>shift &amp;</td></tr>
+<tr><td>$ E &amp;</td><td>id ~ id # id $</td><td>shift id</td></tr>
+<tr><td>$ E &amp; id</td><td>~ id # id $</td><td>reduce E → id</td></tr>
+<tr><td>$ E &amp; E</td><td>~ id # id $</td><td>shift ~（~ 高過 &amp;）</td></tr>
+<tr><td>$ E &amp; E ~</td><td>id # id $</td><td>shift id</td></tr>
+<tr><td>$ E &amp; E ~ id</td><td># id $</td><td>reduce E → id</td></tr>
+<tr><td>$ E &amp; E ~ E</td><td># id $</td><td>reduce E → E ~ E</td></tr>
+<tr><td>$ E &amp; E</td><td># id $</td><td>reduce E → E &amp; E（同級 left-assoc）</td></tr>
+<tr><td>$ E</td><td># id $</td><td>shift #</td></tr>
+<tr><td>$ E #</td><td>id $</td><td>shift id</td></tr>
+<tr><td>$ E # id</td><td>$</td><td>reduce E → id</td></tr>
+<tr><td>$ E # E</td><td>$</td><td>reduce E → E # E</td></tr>
+<tr><td>$ E</td><td>$</td><td>accept</td></tr></table></div>
+<p>結構：((id @ id) &amp; (id ~ id)) # id。規則：stack 入面嘅 operator 優先級 ≥ lookahead 就 reduce，否則 shift。</p>
+</div></details></div>
+<p class="sub">2023 Q7 left factoring 答案喺<a href="#notes">概念 9</a>；2024 Q7、Q8 喺<a href="#lrp">概念 14</a>；2017 Q7 喺<a href="#notes">概念 2</a>。</p>
+
+<h2 id="drill">五、計數 drill</h2>
+<div class="key"><b>一分鐘重點</b><ul><li>每條都係新 grammar，答案用 ll1.py 計過。做嘅時候先自己寫，再撳開對答案。</li></ul></div>
+<p class="q">Drill 1 · FIRST／FOLLOW／table：S → AB，A → aA | ε，B → bB | c</p>
+<details class="ans"><summary>睇答案</summary><div>
+<p>FIRST(A) = { a, ε }；FIRST(B) = { b, c }；FIRST(S) = { a, b, c }（A 有 ε，所以加 FIRST(B)）。FOLLOW(S) = { $ }；FOLLOW(A) = FIRST(B) = { b, c }；FOLLOW(B) = { $ }。</p>
+<div class="tw"><table class="nostack"><tr><th></th><th class="c">a</th><th class="c">b</th><th class="c">c</th><th class="c">$</th></tr>
+<tr><td>S</td><td>S → AB</td><td>S → AB</td><td>S → AB</td><td></td></tr>
+<tr><td>A</td><td>A → aA</td><td>A → ε</td><td>A → ε</td><td></td></tr>
+<tr><td>B</td><td></td><td>B → bB</td><td>B → c</td><td></td></tr></table></div><p>LL(1)。</p></div></details>
+
+<p class="q">Drill 2 · 消除 left recursion：E → E + T | E − T | T，T → id</p>
+<details class="ans"><summary>睇答案</summary><div>
+<p>E → T E'，E' → + T E' | − T E' | ε，T → id。FIRST(E') = { +, −, ε }；FOLLOW(E) = FOLLOW(E') = { $ }；FOLLOW(T) = { +, −, $ }。LL(1)。</p></div></details>
+
+<p class="q">Drill 3 · 消除 left recursion：S → S a b | c d | e</p>
+<details class="ans"><summary>睇答案</summary><div>
+<p>α = ab，β₁ = cd，β₂ = e：S → c d S' | e S'，S' → a b S' | ε。</p></div></details>
+
+<p class="q">Drill 4 · 用 G<sub>algo</sub> parse <code>id * ( id + id )</code>（寫 Stack／Input／Action）</p>
+<details class="ans"><summary>睇答案（24 步）</summary><div>
+<div class="tw"><table class="nostack"><tr><th>Stack</th><th>Input</th><th>Action</th></tr>
+<tr><td>E $</td><td>id * ( id + id ) $</td><td>E → TE'</td></tr>
+<tr><td>T E' $</td><td>id * ( id + id ) $</td><td>T → FT'</td></tr>
+<tr><td>F T' E' $</td><td>id * ( id + id ) $</td><td>F → id</td></tr>
+<tr><td>id T' E' $</td><td>id * ( id + id ) $</td><td>match id</td></tr>
+<tr><td>T' E' $</td><td>* ( id + id ) $</td><td>T' → *FT'</td></tr>
+<tr><td>* F T' E' $</td><td>* ( id + id ) $</td><td>match *</td></tr>
+<tr><td>F T' E' $</td><td>( id + id ) $</td><td>F → (E)</td></tr>
+<tr><td>( E ) T' E' $</td><td>( id + id ) $</td><td>match (</td></tr>
+<tr><td>E ) T' E' $</td><td>id + id ) $</td><td>E → TE'</td></tr>
+<tr><td>T E' ) T' E' $</td><td>id + id ) $</td><td>T → FT'</td></tr>
+<tr><td>F T' E' ) T' E' $</td><td>id + id ) $</td><td>F → id</td></tr>
+<tr><td>id T' E' ) T' E' $</td><td>id + id ) $</td><td>match id</td></tr>
+<tr><td>T' E' ) T' E' $</td><td>+ id ) $</td><td>T' → ε</td></tr>
+<tr><td>E' ) T' E' $</td><td>+ id ) $</td><td>E' → +TE'</td></tr>
+<tr><td>+ T E' ) T' E' $</td><td>+ id ) $</td><td>match +</td></tr>
+<tr><td>T E' ) T' E' $</td><td>id ) $</td><td>T → FT'</td></tr>
+<tr><td>F T' E' ) T' E' $</td><td>id ) $</td><td>F → id</td></tr>
+<tr><td>id T' E' ) T' E' $</td><td>id ) $</td><td>match id</td></tr>
+<tr><td>T' E' ) T' E' $</td><td>) $</td><td>T' → ε</td></tr>
+<tr><td>E' ) T' E' $</td><td>) $</td><td>E' → ε</td></tr>
+<tr><td>) T' E' $</td><td>) $</td><td>match )</td></tr>
+<tr><td>T' E' $</td><td>$</td><td>T' → ε</td></tr>
+<tr><td>E' $</td><td>$</td><td>E' → ε</td></tr>
+<tr><td>$</td><td>$</td><td>accept</td></tr></table></div></div></details>
+
+<p class="q">Drill 5 · 係咪 LL(1)？S → i E t S S' | a，S' → e S | ε，E → b</p>
+<details class="ans"><summary>睇答案</summary><div><p>FIRST(S') = { e, ε }，FOLLOW(S') = FOLLOW(S) = { e, $ }。M[S', e] 有 S' → eS 同 S' → ε ⇒ <b>唔係 LL(1)</b>（dangling else）。實際 parser 會揀 S' → eS（else 配最近嘅 then）。</p></div></details>
+
+<p class="q">Drill 6 · Bottom-up：E → E + n | E * n | n，句子 n * n + n，handles 依次係？</p>
+<details class="ans"><summary>睇答案</summary><div><p>n * n + n → E * n + n（handle n）→ E + n（handle E * n）→ E（handle E + n）。答：<b>n、E * n、E + n</b>，共 3 次 reduction。</p></div></details>
+
+<h2 id="fill">六、填充題</h2>
+<div class="practice fill"><span class="src">Fill · LL(1) table-driven parser 嘅主 loop（slide 09-III p.31）</span>
+<pre><code>push($); push(S);                    <span class="cm">// S = start symbol</span>
+a = first symbol of w$;
+X = top of stack;
+while (X != [[$]]) {
+    if (X == a) {                     <span class="cm">// terminal 一樣</span>
+        [[pop]]();  a = next input symbol;
+    } else if (X is a terminal) {
+        error();
+    } else if (M[X, a] is empty) {
+        error();
+    } else {                          <span class="cm">// M[X, a] = X → Y1 Y2 ... Yk</span>
+        output the production;
+        pop();
+        push Yk, ..., Y1, so that [[Y1]] is on top;
+    }
+    X = top of stack;
+}</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill · G<sub>algo</sub> 嘅 FIRST／FOLLOW（用逗號分隔，按 slide 次序）</span>
+<pre><code>FIRST(E)   = { [[(, id§id, (]] }
+FIRST(E')  = { [[+, ε§ε, +]] }
+FIRST(T')  = { [[*, ε§ε, *]] }
+FOLLOW(E)  = { [[), $§$, )]] }
+FOLLOW(T)  = { [[+, ), $§+, $, )]] }
+FOLLOW(F)  = { [[+, *, ), $§*, +, ), $§+, *, $, )]] }
+M[T', )]   = [[T' → ε§T'->ε]]
+M[F, (]    = [[F → (E)§F->(E)]]</code></pre>
+{{FILLBAR}}</div>
+
+<h2 id="mcq">七、MCQ</h2>
+<div class="mcq" data-set="A"><script type="application/json">[
+{"t":"L9","s":"<p>The input of syntax analysis is:</p>","o":["A stream of characters","A stream of tokens","A parse tree","Three-address code"],"a":1,"e":"Parser 收 lexer 嘅 tokens，輸出 parse tree。字元係 lexer 嘅 input；TAC 係 intermediate code generation 嘅 output。"},
+{"t":"L9","s":"<p>Which machine model corresponds to context-free grammars?</p>","o":["Deterministic finite automaton","Pushdown automaton","Turing machine only","Mealy machine"],"a":1,"e":"CFG ⇔ pushdown automaton（多一個 stack）。RE ⇔ finite automaton。2024 Q2 考過 Pushdown automata ↔ syntax analysis。"},
+{"t":"L9","s":"<p>Why can't a regular expression describe L = { a^n b^n | n &gt; 0 }?</p>","o":["Because a and b are different symbols","Because finite automata cannot count an unbounded number of a's","Because RE cannot use the * operator","Because the language is empty"],"a":1,"e":"DFA 只有有限個 state，記唔住任意多個 a；要 stack（CFG）先得。"},
+{"t":"L9","s":"<p>In a leftmost derivation, at each step we replace:</p>","o":["Any non-terminal","The leftmost non-terminal","The rightmost non-terminal","All non-terminals at once"],"a":1,"e":"Leftmost = 每步只換最左嗰個。Top-down（LL）parser 做緊呢個。"},
+{"t":"L9","s":"<p>A grammar is ambiguous if:</p>","o":["It has left recursion","Some sentence has more than one parse tree","It has an ε-production","It has more than one non-terminal"],"a":1,"e":"定義：有句子有兩棵或以上 parse tree（即兩個唔同 leftmost derivation）。Left recursion 同 ε 唔等於 ambiguous。"},
+{"t":"L9","s":"<p>To make + lower precedence than * in an unambiguous expression grammar, + should appear:</p>","o":["Lower in the parse tree (closer to leaves)","Higher in the parse tree (closer to the root)","Only on the right side","It does not matter"],"a":1,"e":"低優先嘅 operator 喺較高層（E → E + T），所以最後先計；* 喺 T 層，較深，先計。"},
+{"t":"L9","s":"<p>Why must left recursion be removed for top-down parsing?</p>","o":["It makes the grammar ambiguous","The parser may expand A to A... forever without consuming input","It makes FIRST sets empty","Bottom-up parsers require it"],"a":1,"e":"A → Aα：展開 A 第一樣又係 A，冇讀任何 token 就無限 loop。"},
+{"t":"L9","s":"<p>Left factoring A → αβ1 | αβ2 gives:</p>","o":["A → A'α, A' → β1 | β2","A → αA', A' → β1 | β2","A → β1A' | β2A', A' → α | ε","A → αβ1A'"],"a":1,"e":"抽出共同開頭 α：A → αA'，A' → β1 | β2。"},
+{"t":"L9","s":"<p>For X → Y1 Y2 where FIRST(Y1) = { a, ε } and FIRST(Y2) = { b }, FIRST(X) is:</p>","o":["{ a }","{ a, ε }","{ a, b }","{ a, b, ε }"],"a":2,"e":"Y1 可以 ε，所以加 FIRST(Y2)；Y2 冇 ε，所以 X 冇 ε。"},
+{"t":"L9","s":"<p>Which symbol can NEVER appear in a FOLLOW set?</p>","o":["$","ε","A terminal","An operator like +"],"a":1,"e":"FOLLOW 只有 terminal 同 $，永遠冇 ε。"},
+{"t":"L9","s":"<p>Production A → αBβ with ε ∈ FIRST(β). Which is added to FOLLOW(B)?</p>","o":["Only FIRST(β)","FIRST(β) − ε and FOLLOW(A)","FOLLOW(β)","FIRST(α)"],"a":1,"e":"規則 2：FIRST(β) − ε；規則 3：β 可以變空，所以 FOLLOW(A) 都要入。"},
+{"t":"L9","s":"<p>In G_algo, the entry M[E', )] is:</p>","o":["E' → +TE'","E' → ε","Empty (error)","E → TE'"],"a":1,"e":") ∈ FOLLOW(E')，而 E' 有 ε production，所以填 E' → ε。"},
+{"t":"L9","s":"<p>A grammar is LL(1) if and only if:</p>","o":["It has no ε-productions","Every parsing table entry has at most one production","It has only one start symbol","FIRST sets are all non-empty"],"a":1,"e":"每格最多一條 = 三個 LL(1) 條件。有 ε production 都可以係 LL(1)（例如 G_algo）。"},
+{"t":"L9","s":"<p>In LL(1), what does the second L stand for?</p>","o":["Lookahead","Leftmost derivation","Left recursion","Lexical"],"a":1,"e":"第一個 L = Left-to-right 讀 input，第二個 L = Leftmost derivation，(1) = 1 個 lookahead。"},
+{"t":"L9","s":"<p>The stack top is T' and the input symbol is ). Using G_algo, the parser:</p>","o":["Matches )","Pops T' and pushes nothing","Pops T' and pushes * F T'","Reports error"],"a":1,"e":"M[T', )] = T' → ε：pop T'，唔 push 任何嘢，input 唔郁。"},
+{"t":"L9","s":"<p>Applying X → Y1 Y2 Y3 in table-driven parsing, after popping X we push:</p>","o":["Y1, then Y2, then Y3 (Y3 on top)","Y3, then Y2, then Y1 (Y1 on top)","Only Y1","Y2 only"],"a":1,"e":"倒轉 push，令 Y1 喺頂，因為下一步要先處理最左嘅 symbol。"},
+{"t":"L9","s":"<p>Grammar S → Aa | Bd, A → d | ε, B → dc | ε. Why is it not LL(1)?</p>","o":["Because it has ε-productions","Because M[S, d] contains two productions","Because FOLLOW(S) is empty","Because it is left recursive"],"a":1,"e":"FIRST(Aa) 同 FIRST(Bd) 都有 d ⇒ M[S, d] 有兩條（2023 Q9）。"},
+{"t":"L9","s":"<p>Bottom-up parsing builds the parse tree by:</p>","o":["Leftmost derivation from the root","Reverse of a rightmost derivation, from leaves to root","Random order","Backtracking only"],"a":1,"e":"Shift-reduce：由葉 reduce 返上 root，等於倒轉嘅 rightmost derivation。"},
+{"t":"L9","s":"<p>Grammar S → aSB | d, B → b. How many reductions does a bottom-up parser make on aaadbbb?</p>","o":["4","6","7","8"],"a":2,"e":"d→S 一次；之後三輪「b→B、aSB→S」共 6 次；總共 7 次（2024 Q8）。"},
+{"t":"L9","s":"<p>Naive recursive descent for S → cAd, A → ab | a parsing \"cad\" will:</p>","o":["Fail immediately","Try A → ab, fail at d, backtrack and use A → a","Use A → a first without lookahead","Loop forever"],"a":1,"e":"Slide 例子：先試第一條 ab，失敗就 backtrack 試 a。Left factoring 後先唔使 backtrack。"}
+]</script></div>
+
+<h2 id="short">八、短答題</h2>
+<p class="q">S1. 點樣證明一個 grammar 係 ambiguous？</p>
+<details class="ans"><summary>參考答案</summary><div><p>搵一個句子，畫出兩棵唔同嘅 parse tree（或者寫出兩個唔同嘅 leftmost derivation）。例如 E → E + E | E * E | id，句子 id + id * id 可以先加或者先乘，兩棵樹唔同，所以 ambiguous。</p></div></details>
+<p class="q">S2. 點解 top-down parser 要消除 left recursion 同做 left factoring？</p>
+<details class="ans"><summary>參考答案</summary><div><p>Left recursion（A ⇒⁺ Aα）會令 parser 展開 A 時又先展開 A，冇讀 input 就無限 loop。Left factoring 處理「兩條 production 開頭一樣」，否則 parser 睇一個 lookahead 揀唔到用邊條，要 backtrack。兩樣做完先可能係 LL(1)。</p></div></details>
+<p class="q">S3. 解釋 FIRST 同 FOLLOW 喺 parsing table 嘅作用。</p>
+<details class="ans"><summary>參考答案</summary><div><p>FIRST(α) 話俾 parser 知 A → α 會以咩 terminal 開頭，見到呢啲 lookahead 就揀呢條。如果 α 可以變 ε，lookahead 會係 A 後面嘅嘢，即係 FOLLOW(A)，所以 A → α 都要填喺 FOLLOW(A) 嘅格。</p></div></details>
+<p class="q">S4. Top-down 同 bottom-up parsing 嘅分別？</p>
+<details class="ans"><summary>參考答案</summary><div><p>Top-down 由 start symbol 開始，用 leftmost derivation 向下砌到 tokens，要求 grammar 冇 left recursion、冇共同開頭（例如 recursive descent、LL(1)）。Bottom-up 由 tokens 開始，shift 入 stack，見到 handle 就 reduce，等於倒轉嘅 rightmost derivation，適用範圍較闊（例如 LR，Yacc 用）。</p></div></details>
+
+<h2 id="faq">九、常見疑問</h2>
+<dl class="faq">
+<dt>Q：FIRST 入面要唔要寫 ε？</dt><dd>如果嗰個 symbol 或者字串可以推成空字串，就一定要寫。例如 FIRST(E') = { +, ε }。但 FOLLOW 永遠唔寫 ε。</dd>
+<dt>Q：FOLLOW 計完一輪就得？</dt><dd>唔一定。規則 3 會將 FOLLOW(A) 傳俾 B，如果之後 FOLLOW(A) 再變大，B 都要跟住加。最穩陣係做兩輪，第二輪冇變先停。</dd>
+<dt>Q：Table 入面寫全條 production 定只寫右邊？</dt><dd>寫全條（例如 E' → +TE'），2025 卷嘅 table 示範都係全條。</dd>
+<dt>Q：Trace 嘅 stack 頂喺左定右？</dt><dd>跟題目個表。2025 第一行寫 <code>E$</code>，即係<b>左邊係頂</b>、$ 喺最右（底）。Slide 都係咁寫。</dd>
+<dt>Q：ip 同 X 兩欄係咩？</dt><dd>ip = input pointer 而家指住嘅 symbol（即 input 第一個）；X = stack 頂。兩個比較就知 match 定查 table。</dd>
+<dt>Q：Parse tree 喺 trace 表入面點畫？</dt><dd>每用一條 production，就喺嗰個 X 下面畫仔女；match 嗰行唔加新 node。最後一行嘅樹就係完整 parse tree。考試可以每幾行畫一次，或者最後畫一棵完整嘅（要包 ε 葉）。</dd>
+<dt>Q：題目冇講 start symbol 點算？</dt><dd>通常係第一條 production 嘅左邊。2025 卷明確寫咗 start = X。</dd>
+<dt>Q：Left recursion 消除之後，係咪一定 LL(1)？</dt><dd>唔一定。仲可能要 left factoring，做完都仲可能有 FIRST／FOLLOW conflict（例如 dangling else），要砌 table 先知。</dd>
+<dt>Q：寫 CFG 有冇固定套路？</dt><dd>有：數目「配對」用遞迴包住（S → xSy）；「一個或以上」用 P → aP | a；「零個或以上」用 P → aP | ε；幾段獨立就 S → ABC 分開寫。寫完代 n 最細嘅值同 n + 1 檢查。</dd>
+<dt>Q：Bottom-up 要溫幾多？</dt><dd>今年 slides 只喺 09-I 提過 shift-reduce 同 handle，冇 SLR／LR table。識 2024 Q7、Q8、Q13 嗰種手做步驟就夠。</dd>
+</dl>

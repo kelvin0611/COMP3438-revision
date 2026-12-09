@@ -1,0 +1,407 @@
+<h1>COMP3438 System Programming · Final 溫習包</h1>
+<p class="sub">考試：2026 年 12 月 14 日 · 3 小時 · closed book，冇 cheat sheet · 呢頁係總覽：出題分析、Quiz 全答、跨課模擬卷、易錯位</p>
+
+<div class="card"><b>點用呢個溫習包</b>
+<ol style="margin:6px 0 0;padding-left:20px">
+<li>先睇「一、出題分析」同「二、預測」，知道邊啲必考、每樣大概幾多分。</li>
+<li>按分數次序溫：<b>P6 Syntax → P4 Driver → P5 Lexical → P1 Shell → P2 Process → P3 File System</b>。每頁都有由零講起嘅筆記、圖、past paper 全答、drill、填充同 MCQ。</li>
+<li>做「三、Canvas Quiz 全答」：今年 Part A 好大機會似 Quiz。</li>
+<li>最後計時做「四、跨課模擬卷」，再睇「五、Formula 同易錯位」。</li>
+</ol></div>
+
+<h3>溫習進度</h3>
+<div id="progress" class="prog" data-pages="{{PAGES}}"></div>
+<p class="sub" style="font-size:13px">進度記喺你部機嘅瀏覽器入面，手機同電腦各自計。</p>
+
+<ul class="toc">
+<li><a href="#analysis">一、出題分析</a></li>
+<li><a href="#predict">二、預測同溫習次序</a></li>
+<li><a href="#quiz">三、Canvas Quiz 1／2 全答</a></li>
+<li><a href="#mock">四、跨課模擬卷</a></li>
+<li><a href="#formula">五、Formula sheet 同易錯位</a></li>
+</ul>
+
+<h2 id="analysis">一、出題分析</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>3 小時、closed book、冇 cheat sheet。卷尾<b>有 man page 同 kernel source 做 reference</b>，所以唔使死背 function 參數，但要識<b>喺 reference 搵答案</b>。</li>
+<li>2025 卷（同一個老師）：Part A 約 16 分（缺頁）、<b>Part B Programming 46 分</b>、<b>Part C Compiler 38 分</b>。</li>
+<li>題型係<b>填充 + 短答 + 計表</b>，好多有字數限制（超過就 0 分），要寫最精簡嗰個版本。</li>
+<li>必考：char driver 填充、FIRST／FOLLOW／LL(1) table、shell 指令、NFA → DFA、fork 輸出、寫 RE。</li></ul></div>
+
+<h3>考試格式</h3>
+<div class="tw"><table class="stack">
+<tr><th>項目</th><th>內容</th><th>根據</th></tr>
+<tr><td>時間、分數</td><td>3 小時；Final 佔成績 70%（assignment／lab 30%）</td><td>L0 Logistics</td></tr>
+<tr><td>形式</td><td>Closed book，冇 notes、冇 cheat sheet；答案寫喺 Answer Booklet，<b>一定要寫題號</b>，否則 0 分</td><td>2025 封面</td></tr>
+<tr><td>Reference</td><td>Part D 附 man page（fork、exec、wait、grep、find、sort、cat、ioctl、mknod、insmod、open、read、strncpy…）同 kernel source（cdev_add、copy_to_user、file_operations、task_struct）</td><td>2025 Part D</td></tr>
+<tr><td>Part A</td><td>約 16 分，2025 份冇印出嚟。估計係概念題或者 MCQ（類似 Canvas Quiz）</td><td>推算：100 − 46 − 38</td></tr>
+<tr><td>Part B Programming</td><td>fork／exec 輸出、gcc 指令、grep／find／cat／sort 指令（有字數限制）、char driver 成份 code 填充（22 格）</td><td>2025 B.1–B.4</td></tr>
+<tr><td>Part C Compiler</td><td>寫 RE、NFA → DFA（ε-closure 表）、FIRST／FOLLOW、LL(1) parsing table、LL(1) parse trace + parse tree</td><td>2025 C.1–C.3</td></tr>
+<tr><td>唔係重點</td><td>Block device driver（Lab9、Lab10 寫明）</td><td>Lab9、Lab10</td></tr>
+</table></div>
+
+<h3>逐題比較（分數）</h3>
+<p>— 代表嗰份卷冇出。2023、2024 係 2 小時卷（WANG + SAXENA），2025 係 3 小時卷（WANG 自己出）。</p>
+<div class="tw"><table class="nostack">
+<tr><th>題型</th><th class="c">2017</th><th class="c">17s1</th><th class="c">2018</th><th class="c">2023</th><th class="c">2024</th><th class="c">2025</th><th>頁</th></tr>
+<tr><td>Shell 指令（grep／find／sort／gcc）</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c"><b>17</b></td><td><a href="P1-L1.html">P1</a></td></tr>
+<tr><td>fork／wait／exec、變數喺邊</td><td class="c">—</td><td class="c">—</td><td class="c">10</td><td class="c">—</td><td class="c">—</td><td class="c"><b>9</b></td><td><a href="P2-L2.html">P2</a></td></tr>
+<tr><td>i-node 計算、fd table、目錄</td><td class="c">30</td><td class="c">30</td><td class="c">20</td><td class="c">—</td><td class="c">—</td><td class="c">?</td><td><a href="P3-L3.html">P3</a></td></tr>
+<tr><td>Char driver 填充（含 user app）</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">15</td><td class="c">15</td><td class="c"><b>22</b></td><td><a href="P4-L4-6.html">P4</a></td></tr>
+<tr><td>Major／minor、polling vs interrupt</td><td class="c">10</td><td class="c">—</td><td class="c">10</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td><a href="P4-L4-6.html">P4</a></td></tr>
+<tr><td>寫 RE</td><td class="c">10</td><td class="c">—</td><td class="c">20</td><td class="c">6</td><td class="c">2</td><td class="c">3</td><td><a href="P5-L7-8.html">P5</a></td></tr>
+<tr><td>RE → NFA、ε-NFA 去 ε</td><td class="c">10</td><td class="c">7</td><td class="c">10</td><td class="c">10</td><td class="c">20</td><td class="c">—</td><td><a href="P5-L7-8.html">P5</a></td></tr>
+<tr><td>NFA → DFA</td><td class="c">15</td><td class="c">8</td><td class="c">10</td><td class="c">10</td><td class="c">—</td><td class="c">6</td><td><a href="P5-L7-8.html">P5</a></td></tr>
+<tr><td>CFG、derivation、parse tree、ambiguity</td><td class="c">25</td><td class="c">5</td><td class="c">12</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td><a href="P6-L9.html">P6</a></td></tr>
+<tr><td>Left recursion／left factoring</td><td class="c">—</td><td class="c">5</td><td class="c">—</td><td class="c">10</td><td class="c">10</td><td class="c">—</td><td><a href="P6-L9.html">P6</a></td></tr>
+<tr><td>FIRST／FOLLOW／LL(1) table</td><td class="c">—</td><td class="c">25</td><td class="c">8</td><td class="c">30</td><td class="c">20</td><td class="c"><b>16.5</b></td><td><a href="P6-L9.html">P6</a></td></tr>
+<tr><td>LL(1) parse trace + tree</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c"><b>12.5</b></td><td><a href="P6-L9.html">P6</a></td></tr>
+<tr><td>Optimization／TAC／SSA／shift-reduce</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">10</td><td class="c">35</td><td class="c">—</td><td><a href="P5-L7-8.html">P5</a>／<a href="P6-L9.html">P6</a></td></tr>
+</table></div>
+<p class="sub" style="font-size:13px">2017s1 嘅 PWM buzzer register 題係舊開發板，今年冇教，唔做。2018 Q5 寫 Σ = {a, d} 但 RE 用 (a|b)+，係卷嘅筆誤。</p>
+
+<h3>老師出題習慣</h3>
+<ol class="steps">
+<li><b>Lab code 改名再考</b>：driver 題就係 Lab 嘅 LED／hello world driver。2024 年將 function 改做 <code>apple</code>、<code>orange</code>、<code>pear</code>；Quiz 2 用 <code>peach</code>、<code>banana</code>。要識<b>由結構推返邊個係 open、邊個係 init</b>，唔係背名。</li>
+<li><b>填充 + 選項或者字數限制</b>：唔使自己寫成個程式，但 API 名、參數次序、<code>&amp;</code> 要一字不差。</li>
+<li><b>Reference 入面搵答案</b>：2025 年考你未見過嘅 <code>ioctl</code>，靠 man page 同 <code>file_operations</code> 原始碼推出 <code>unlocked_ioctl</code>。</li>
+<li><b>計表有指定格式</b>：ε-closure 表要用 → 同 ◎ 標記；parse trace 要跟「Matched／Stack／Input／ip／X／Production／Parse tree」欄。</li>
+<li><b>經典 grammar 重用</b>：E → TE'、E' → +TE' | ε … 呢套喺 slides、2017s1、2025 都出現。</li>
+<li><b>陷阱題</b>：PATH 冇 <code>.</code>、exec 之後嘅 printf 唔會行、hard link 同 symbolic link 喺 <code>mv</code> 之後嘅分別、copy_from_user 嘅參數方向。</li>
+</ol>
+
+<h2 id="predict">二、預測同溫習次序</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>估計總分 100。<b>P6（約 25–35 分）同 P4（約 15–25 分）</b>加埋已經過半。</li>
+<li>你話上年好難，今年可能調整。最大機會係字數限制放鬆、多啲似 Quiz 嘅選擇題，但<b>題型應該唔變</b>。</li></ul></div>
+<div class="tw"><table class="stack">
+<tr><th>題型</th><th>預測</th><th>預計分數</th><th>去邊度溫</th></tr>
+<tr><td>Char driver 填充（fops、alloc_chrdev_region、cdev_*、copy_*_user、module_init、user app、mknod、insmod）</td><td><span class="tag t-must">必考</span></td><td>15–22</td><td><a href="P4-L4-6.html">P4</a></td></tr>
+<tr><td>FIRST／FOLLOW／LL(1) table + 判斷 LL(1)</td><td><span class="tag t-must">必考</span></td><td>15–25</td><td><a href="P6-L9.html">P6</a></td></tr>
+<tr><td>Shell 指令（grep -E、find、cat `` ` ``、sort -u、pipe、redirection、gcc -o）</td><td><span class="tag t-must">必考</span></td><td>10–17</td><td><a href="P1-L1.html">P1</a></td></tr>
+<tr><td>NFA → DFA（ε-closure 表）</td><td><span class="tag t-must">必考</span></td><td>6–10</td><td><a href="P5-L7-8.html">P5</a></td></tr>
+<tr><td>fork／wait／exec 輸出、process image（stack／data）</td><td><span class="tag t-must">必考</span></td><td>5–9</td><td><a href="P2-L2.html">P2</a></td></tr>
+<tr><td>寫 RE</td><td><span class="tag t-must">必考</span></td><td>3–6</td><td><a href="P5-L7-8.html">P5</a></td></tr>
+<tr><td>LL(1) parse trace（stack／input）+ parse tree</td><td><span class="tag t-likely">好可能</span></td><td>10–13</td><td><a href="P6-L9.html">P6</a></td></tr>
+<tr><td>Driver build／install 流程（Kconfig、Makefile、menuconfig、insmod、/proc/devices、mknod、rmmod、NFS）</td><td><span class="tag t-likely">好可能</span></td><td>3–8</td><td><a href="P4-L4-6.html">P4</a></td></tr>
+<tr><td>RE → NFA（Thompson）、ε-NFA 去 ε</td><td><span class="tag t-likely">好可能</span></td><td>5–10</td><td><a href="P5-L7-8.html">P5</a></td></tr>
+<tr><td>Left recursion／left factoring</td><td><span class="tag t-likely">好可能</span></td><td>5–10</td><td><a href="P6-L9.html">P6</a></td></tr>
+<tr><td>Hard／soft link、i-node 計算、fd／SFT／i-node table、pipe</td><td><span class="tag t-likely">好可能</span></td><td>5–10</td><td><a href="P3-L3.html">P3</a></td></tr>
+<tr><td>Derivation、parse tree、ambiguity</td><td><span class="tag t-likely">好可能</span></td><td>0–8</td><td><a href="P6-L9.html">P6</a></td></tr>
+<tr><td>OS 概念（interrupt、real-time、kernel／user space）、C pointer／const</td><td><span class="tag t-know">識認就得</span></td><td>0–5</td><td><a href="P1-L1.html">P1</a>、<a href="P4-L4-6.html">P4</a></td></tr>
+<tr><td>Compiler phases、Lex、TAC、optimization、SSA、shift-reduce</td><td><span class="tag t-know">識認就得</span></td><td>0–5</td><td><a href="P5-L7-8.html">P5</a>、<a href="P6-L9.html">P6</a></td></tr>
+<tr><td>Block device driver</td><td><span class="tag t-know">識認就得</span></td><td>0–2</td><td><a href="P4-L4-6.html">P4</a></td></tr>
+</table></div>
+
+<h2 id="quiz">三、Canvas Quiz 1／2 全答</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Quiz 1 考 OS 概念、C pointer、interrupt、file I/O、shell 指令、link、fork／exec + PATH。</li>
+<li>Quiz 2 考 driver 由 compile 到 load 到用嘅成個流程，同埋 fruit 改名嘅 driver 填充。</li>
+<li>Quiz 2 嘅 code 係圖片，你貼嘅文字版冇，所以下面只解釋答案背後嘅原理，code 部分喺 <a href="P4-L4-6.html">P4</a> 用 Lab 版本補。</li></ul></div>
+
+<h3>Quiz 1</h3>
+<p class="q">Q1. 邊種應用逼 OS 由 time-slicing 演變做 real-time OS？答：<b>Piloting airplanes</b></p>
+<p>Time-slicing（分時）OS 追求「大家輪流用、平均快」。駕駛飛機要<b>喺死線之前一定完成</b>（例如 10 ms 內調整機翼），遲咗就出事。呢種「保證時限」嘅要求先需要 real-time OS。PowerPoint、上網、SSH、word processing 慢少少冇問題；訓練 neural network 只求總時間短；serial port 通訊有 buffer。</p>
+
+<p class="q">Q2. <code>void main(int argc, char * const * argv)</code>，邊行 compile error？答：<b>Line 5</b></p>
+<pre><code><span class="ln">4</span> argv = NULL;        <span class="cm">// OK：argv 本身唔係 const</span>
+<span class="ln">5</span> argv[0] = NULL;     <span class="cm">// ERROR：argv[0] 係 char * const，唔改得</span>
+<span class="ln">6</span> argv[0][0] = 'c';   <span class="cm">// compile OK：char 本身冇 const（行起嚟可能 crash）</span></code></pre>
+<p><b>記法</b>：由右向左讀。<code>char * const * argv</code> = 「argv 係一個 pointer，指住 <b>const pointer</b>，嗰啲 const pointer 指住 char」。<code>const</code> 喺邊個 <code>*</code> 右邊，就鎖住嗰層。</p>
+
+<p class="q">Q3. 邊樣唔涉及 interrupt？答：<b>strlen(s)</b></p>
+<p><code>strlen</code> 只係喺 user space 數 byte，唔使 system call、唔使 I/O。<code>printf</code> 最終會 <code>write</code> 去 terminal（I/O → interrupt）；<code>fsync</code> 寫 disk；process scheduling 靠 timer interrupt。</p>
+
+<p class="q">Q4. myproducer（每秒 append 一行去 log.txt）同 myconsumer（不停 read 同 print）。答：<b>將 line 18 嘅 num 改做 1023 唔會整出 crash</b></p>
+<ul><li><code>buf</code> 有 1024 格（index 0–1023），<code>buf[1023] = 0</code> 冇越界，所以唔會 crash（只係可能印多咗垃圾）。</li>
+<li>「sizeof(buf)−1 改做 1022」都唔會 crash，只係每次讀少一格。</li>
+<li><code>&amp;</code> 令 producer 喺 background 行，shell 即刻收得到第二個 command。</li>
+<li>Consumer 係無限 loop，唔會「停止再返 prompt」。</li></ul>
+
+<p class="q">Q5. 搵所有 .c 檔入面有 printf 嘅行？答：<b><code>grep 'printf' `find . -name '*.c'`</code></b></p>
+<p>Backquote（<code>`...`</code>）會<b>先行入面個 command</b>，將輸出（檔案名）貼返落去做參數。所以等於 <code>grep 'printf' ./a.c ./b/c.c …</code>。用 <code>|</code> 唔啱：pipe 係將<b>內容</b>餵俾下一個 command 嘅 stdin，唔係將檔案名當參數；<code>&lt;</code>、<code>&gt;</code> 係 redirection，會當 <code>grep</code>／<code>find</code> 係檔案名。</p>
+
+<p class="q">Q6. Hard link 同 symbolic link（log1 → mv 去 ..）。答：<b>A、C、A、C</b></p>
+<ol class="steps">
+<li><code>echo "hello!" &gt; log1.txt</code>：建立檔案，佢有一個 i-node（叫佢 #100）。</li>
+<li><code>ln log1.txt log2.txt</code>：<b>hard link</b>，log2.txt 直接指去 i-node #100。</li>
+<li><code>ln -s log1.txt log3.txt</code>：<b>symbolic link</b>，log3.txt 只係記住「log1.txt」呢個<b>名</b>。</li>
+<li><code>mv log1.txt ..</code>：個名搬咗去 /home/，i-node #100 冇變。</li>
+<li><code>echo "goodbye!" &gt; ../log1.txt</code>：<code>&gt;</code> 會清空再寫同一個 i-node #100。</li></ol>
+<p>所以：<code>cat log1.txt</code> → <b>A 搵唔到</b>（呢度已經冇呢個名）；<code>cat log2.txt</code> → <b>C goodbye!</b>（同一個 i-node）；<code>cat log3.txt</code> → <b>A</b>（佢搵 /home/tmp/log1.txt，冇咗）；<code>cat ../log1.txt</code> → <b>C</b>。</p>
+
+<p class="q">Q7. program2.c fork 再 execvp("ls")，PATH=.:/usr。答：<b>呢個 PATH 下做唔到 ls -l</b></p>
+<p><code>execvp</code> 會跟 PATH 逐個目錄搵 <code>ls</code>：先搵 <code>./ls</code>，再搵 <code>/usr/ls</code>。但 ls 喺 <b>/usr/bin</b>，兩個都搵唔到，所以 exec 失敗，child 繼續行 line 21 印「Success!」。其他選項：exec 成功就唔會返嚟，line 21 唔會行；exec <b>唔會</b>建立新 process（係替換）；args 最尾一定要 NULL，唔可以刪。</p>
+
+<h3>Quiz 2</h3>
+<div class="tw"><table class="stack">
+<tr><th>步驟</th><th>答案</th><th>點解</th></tr>
+<tr><td>Driver source 放邊</td><td><code>linux-3.0.8/drivers/char/</code></td><td>Character device driver 放 <code>drivers/char</code>（block 先放 <code>drivers/block</code>）</td></tr>
+<tr><td>Makefile 加乜</td><td><code>obj-$(CONFIG_COMP3438_HELLO_WORLD) += comp3438_hello_world.o</code></td><td>Kernel Makefile 寫 <b>.o</b>，build system 自己由 .c compile</td></tr>
+<tr><td>Kconfig 填乜</td><td><code>config COMP3438_HELLO_WORLD</code></td><td>Kconfig 名<b>冇</b> <code>CONFIG_</code> 前綴；Makefile 用嗰陣自動加 <code>CONFIG_</code></td></tr>
+<tr><td>menuconfig 揀</td><td><b>M</b></td><td>M = module（獨立 .ko，要手動 load）；<code>*</code> = 直接 build 入 kernel</td></tr>
+<tr><td>make 完喺邊、叫乜</td><td><code>drivers/char/</code>，<code>comp3438_hello_world.ko</code></td><td>Module 檔 = .ko（kernel object），同 source 喺同一個目錄</td></tr>
+<tr><td>NFS mount</td><td>Development Computer 嘅目錄，當做 Embedded Computer 嘅 /mnt/nfs</td><td><code>mount -t nfs 192.168.1.1:/home/... /mnt/nfs</code> 喺板上行：前面係遠端（PC），後面係本地掛載點</td></tr>
+<tr><td>Load driver</td><td><code>insmod comp3438_hello_world.ko</code></td><td>insmod 要<b>檔名 + .ko</b>；lsmod 只係列出；rmmod 係卸載</td></tr>
+<tr><td><code>cat /proc/devices</code> 見到 <code>255 comp3438_hello_world</code></td><td>Major number = 255</td><td>/proc/devices 列 major number 同 driver 名</td></tr>
+<tr><td>mknod</td><td><code>mknod /dev/hello_world c 255 1</code></td><td>Major 255；minor 1 因為 driver <code>alloc_chrdev_region</code> 嘅 baseminor（S_N）係 1（見 code）</td></tr>
+<tr><td><code>c</code> 代表</td><td>Character device file</td><td><code>b</code> 先係 block device file</td></tr>
+<tr><td>App open 乜</td><td><code>/dev/hello_world</code></td><td>User app 只認<b>device file 路徑</b>，唔認 major 或者 driver 名</td></tr>
+<tr><td>arm-linux-gcc</td><td>喺 Development 部機產生，只可以喺 Embedded 部機行</td><td>Cross-compiler：喺 x86 PC 編譯出 ARM machine code</td></tr>
+<tr><td>板上個 app 叫乜</td><td><code>/mnt/nfs/comp3438_hello_world_app</code>；去 <code>/mnt/nfs/</code> 打 <code>./comp3438_hello_world_app</code></td><td>NFS mapping 令 PC 個檔喺板上出現喺 /mnt/nfs</td></tr>
+<tr><td>Uninstall</td><td><code>rm /dev/hello_world</code> 然後 <code>rmmod comp3438_hello_world</code></td><td>rmmod 用 <b>module 名</b>（冇 .ko）</td></tr>
+<tr><td>Fruit 題</td><td>peach、apple、orange、banana、pineapple、cherry</td><td>Code 係圖片，你貼嘅版本冇。原理同 2024 Q1（apple／orange／pear）一樣，喺 <a href="P4-L4-6.html">P4</a> 有完整講解</td></tr>
+</table></div>
+<div class="warn"><b>易混</b>insmod 用 <code>xxx.ko</code>（檔案），rmmod 用 <code>xxx</code>（module 名）。Makefile 寫 <code>.o</code>，唔係 <code>.c</code> 或者 <code>.ko</code>。</div>
+
+<h2 id="mock">四、跨課模擬卷</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>A 部分 15 題 MCQ（似 Quiz 同 Part A），B 部分 5 條長題（似 2025 Part B、C）。</li>
+<li>數字全部係新嘅，答案全部用 Python、gcc 或者 Linux 實際行過核對。</li>
+<li>建議計時：MCQ 20 分鐘，長題 100 分鐘。</li></ul></div>
+
+<h3>A. MCQ</h3>
+<div class="mcq" data-set="M"><script type="application/json">[
+{"t":"P2","s":"<p>After <code>pid = fork();</code> succeeds, which statement is correct?</p>","o":["Both processes get pid = 0","The parent gets the child's PID; the child gets 0","The child gets the parent's PID; the parent gets 0","Only the parent continues executing"],"a":1,"e":"fork 返兩次：parent 收到 child 嘅 PID（&gt;0），child 收到 0，失敗先係 −1。兩個 process 都繼續行。"},
+{"t":"P2","s":"<p>A child process changes a global variable <code>g</code> from 10 to 11 and exits. The parent then prints <code>g</code> after <code>wait()</code>. It prints:</p>","o":["11","10","0","Undefined"],"a":1,"e":"fork 之後 parent 同 child 有<b>各自一份</b> memory。Child 改自己嗰份，parent 嗰份仲係 10。"},
+{"t":"P2","s":"<p>Which of the following is stored in the <b>stack</b> of a process image?</p>","o":["A global variable int g = 0;","A static local variable static int s = 0;","A non-static local variable int x = 0; inside main()","A string literal"],"a":2,"e":"普通 local variable 喺 stack。Global 同 static（包括 static local）喺 data／bss segment。String literal 喺 read-only data。"},
+{"t":"P2","s":"<p>A program calls <code>execvp(\"pwd\", args);</code> successfully and then calls <code>printf(\"done\\n\");</code>. What is printed?</p>","o":["The working directory, then done","done only","The working directory only","Nothing"],"a":2,"e":"exec 成功就<b>成個 process image 換咗</b>做 pwd，永遠唔會返嚟，所以後面嘅 printf 唔會行。"},
+{"t":"P1","s":"<p>Which command lists the names of all regular files ending in .h under the current directory tree?</p>","o":["find . -type f -name '*.h'","find . -type d -name '*.h'","ls -R *.h","grep '*.h' ."],"a":0,"e":"<code>-type f</code> = regular file（<code>d</code> 係 directory）；<code>-name</code> 個 pattern 要加引號，避免 shell 先展開。"},
+{"t":"P1","s":"<p><code>cmd1 | cmd2</code> means:</p>","o":["cmd2's output becomes cmd1's input","cmd1's standard output becomes cmd2's standard input","cmd1's output is written to a file called cmd2","cmd1's output becomes cmd2's command-line arguments"],"a":1,"e":"Pipe：左邊 stdout 接去右邊 stdin。變成<b>參數</b>係 backquote <code>`cmd1`</code> 嘅作用。"},
+{"t":"P3","s":"<p>After <code>ln a.txt b.txt</code> (hard link), <code>a.txt</code> is deleted with <code>rm</code>. Then <code>cat b.txt</code>:</p>","o":["Shows the old content","No such file","Shows an empty file","Shows the path a.txt"],"a":0,"e":"Hard link 直接指去同一個 i-node。rm 只係刪咗一個名，i-node 嘅 link count 由 2 變 1，內容仲喺度。"},
+{"t":"P3","s":"<p>After the shell runs <code>ls &gt; out.txt</code>, file descriptor 1 of the ls process points to:</p>","o":["The terminal (tty)","The system file table entry for out.txt","The i-node of ls","fd 0"],"a":1,"e":"Redirection：shell 喺 exec ls 之前，將 fd 1 改為指去 out.txt 嘅 system file table entry，再由 SFT 指去 out.txt 嘅 i-node。"},
+{"t":"P4","s":"<p>In a character device driver, which function obtains an unused major number from the kernel?</p>","o":["cdev_init","cdev_add","alloc_chrdev_region","register_chrdev_region"],"a":2,"e":"<b>alloc</b>_chrdev_region = 叫 kernel <b>分配</b>一個未用嘅 major。register_chrdev_region 係你自己指定號碼。cdev_init／cdev_add 係登記 file_operations。"},
+{"t":"P4","s":"<p>In a driver's write() handler, data from the user buffer <code>buf</code> should be copied into kernel variable <code>k</code> by:</p>","o":["copy_to_user(&amp;k, buf, 1)","copy_from_user(&amp;k, buf, 1)","copy_from_user(buf, &amp;k, 1)","memcpy(&amp;k, buf, 1)"],"a":1,"e":"參數次序永遠係 (to, from, n)。write 係 user → kernel，所以 <code>copy_from_user(目的地 &amp;k, 來源 buf, 1)</code>。直接 memcpy 唔安全，因為 user pointer 可能無效。"},
+{"t":"P4","s":"<p>A driver uses <code>alloc_chrdev_region(&amp;devno, 1, 1, \"buzz\")</code> and gets major 250. Which command creates a usable device file?</p>","o":["mknod /dev/buzz c 250 0","mknod /dev/buzz c 250 1","mknod /dev/buzz b 250 1","mknod /dev/buzz c 1 250"],"a":1,"e":"第二個參數 1 係 baseminor，所以 minor = 1。c = character device，次序係 major 先、minor 後。"},
+{"t":"P5","s":"<p>Which regular expression matches exactly the strings over {a, b} that contain at least one b?</p>","o":["a*ba*","(a|b)*b(a|b)*","b+","(a|b)*"],"a":1,"e":"b 前後都可以係任何嘢。<code>a*ba*</code> 只容許<b>剛好一個</b> b；<code>b+</code> 唔容許 a；<code>(a|b)*</code> 包埋冇 b 嘅。"},
+{"t":"P5","s":"<p>In the subset construction (NFA → DFA), the start state of the DFA is:</p>","o":["The NFA start state","ε-closure of the NFA start state","The set of all NFA states","move(start, a)"],"a":1,"e":"DFA start = ε-closure({start})，因為未讀任何字之前，NFA 已經可以行 ε 去晒嗰啲 state。"},
+{"t":"P6","s":"<p>For productions A → α | β, which situation makes the grammar <b>not</b> LL(1)?</p>","o":["FIRST(α) and FIRST(β) are disjoint","FIRST(α) and FIRST(β) both contain the terminal x","Neither α nor β derives ε","A appears only once"],"a":1,"e":"同一個 lookahead x 有兩條 production 可以揀，parsing table 嗰格就有兩樣嘢（conflict），所以唔係 LL(1)。"},
+{"t":"P6","s":"<p>Eliminating left recursion from A → A x | y gives:</p>","o":["A → y A', A' → x A' | ε","A → x A', A' → y A' | ε","A → y | x A","A → A' y, A' → x | ε"],"a":0,"e":"公式：A → Aα | β ⇒ A → βA'，A' → αA' | ε。呢度 α = x，β = y。"}
+]</script></div>
+
+<h3>B. 長題（計時 100 分鐘）</h3>
+
+<div class="practice"><span class="src">Mock M1 · Process（8 分）</span>
+<h4>M1. fork 之後各自改變數</h4>
+<pre><code><span class="ln"> 1</span> #include &lt;stdio.h&gt;
+<span class="ln"> 2</span> #include &lt;unistd.h&gt;
+<span class="ln"> 3</span> #include &lt;sys/wait.h&gt;
+<span class="ln"> 4</span> int g = 10;
+<span class="ln"> 5</span> int main() {
+<span class="ln"> 6</span>     int x = 20;
+<span class="ln"> 7</span>     static int s = 30;
+<span class="ln"> 8</span>     pid_t pid = fork();
+<span class="ln"> 9</span>     if (pid == 0) {
+<span class="ln">10</span>         g += 1; x += 2; s += 3;
+<span class="ln">11</span>         printf("child: g=%d x=%d s=%d\n", g, x, s);
+<span class="ln">12</span>         return 0;
+<span class="ln">13</span>     }
+<span class="ln">14</span>     wait(NULL);
+<span class="ln">15</span>     g += 100;
+<span class="ln">16</span>     printf("parent: g=%d x=%d s=%d\n", g, x, s);
+<span class="ln">17</span>     return 0;
+<span class="ln">18</span> }</code></pre>
+<p>(a) 寫出成個程式嘅輸出（4 分）。(b) g、x、s 邊個喺 stack？（2 分）(c) 如果刪咗 line 14，輸出次序仲一定一樣嗎？（2 分）</p>
+<details class="ans"><summary>睇答案（gcc 實際行過）</summary><div>
+<pre><code>child: g=11 x=22 s=33
+parent: g=110 x=20 s=30</code></pre>
+<ol class="steps"><li>fork 之後兩個 process 各有一份 g=10、x=20、s=30。</li>
+<li>Child 改自己嗰份：11、22、33，印一行，return。</li>
+<li>Parent 喺 <code>wait</code> 等 child 完，所以一定喺 child 之後印。Parent 嗰份仲係 10、20、30，只係 g 加 100 = 110。</li></ol>
+<p>(b) 只有 <b>x</b> 喺 stack。g（global）同 s（static）喺 data segment。(c) 唔一定。冇 wait 就由 scheduler 決定邊個先行，兩行嘅次序可以調轉；但每行嘅數值一樣。</p>
+<p><b>記法</b>：「fork = 影印一份，之後各自生活」。</p>
+</div></details></div>
+
+<div class="practice"><span class="src">Mock M2 · Shell（12 分）</span>
+<h4>M2. 一條 command 做晒</h4>
+<p>喺現時目錄同所有子目錄：</p>
+<p>(a) 用 extended regular expression，搵出所有以 <code>v</code> 開頭嘅 C identifier（只印個字，唔印成行，要包埋子目錄）。≤ 35 字元。（4 分）<br>
+(b) 列出所有 regular file 而且以 <code>.c</code> 結尾嘅路徑。≤ 30 字元。（2 分）<br>
+(c) 以 <code>cat</code> 開頭，印出 (b) 所有檔案嘅內容。≤ 35 字元。（3 分）<br>
+(d) 將 (c) 嘅輸出排序同刪除重複行，再寫入 <code>all.txt</code>。≤ 55 字元。（3 分）</p>
+<details class="ans"><summary>睇答案（Linux 實際行過）</summary><div>
+<pre><code>(a) grep -rEow 'v[A-Za-z0-9_]*' .                       <span class="cm"># 29 字元</span>
+(b) find . -type f -name '*.c'                          <span class="cm"># 26</span>
+(c) cat `find . -type f -name '*.c'`                    <span class="cm"># 32</span>
+(d) cat `find . -type f -name '*.c'` | sort -u &gt; all.txt  <span class="cm"># 52</span></code></pre>
+<ul><li><code>-r</code> 遞迴入子目錄；<code>-E</code> extended RE；<code>-o</code> 只印 match 到嗰段；<code>-w</code> 成個字 match（例如唔會喺 <code>avg</code> 中間 match 到 <code>vg</code>）。</li>
+<li>Backquote 先行 find，將檔名當 cat 嘅參數。</li>
+<li><code>sort -u</code> = sort + unique（刪重複）；<code>&gt; all.txt</code> 將 stdout redirect 去檔案（已有就覆蓋，<code>&gt;&gt;</code> 先係加喺尾）。</li></ul>
+<p><b>考試見到「字數限制」</b>：先寫標準版，再數字元；超咗就刪多餘空格（<code>|</code>、<code>&gt;</code> 兩邊嘅空格可以唔要）。</p>
+</div></details></div>
+
+<div class="practice fill"><span class="src">Mock M3 · Char driver 填充（14 分，撳「對答案」核對）</span>
+<h4>M3. counter driver：每次 read 返回已經被 open 幾多次</h4>
+<pre><code>#include &lt;linux/module.h&gt;
+#include &lt;linux/fs.h&gt;
+#include &lt;linux/cdev.h&gt;
+#include &lt;asm-generic/uaccess.h&gt;
+#define S_N 0
+#define N_D 1
+static dev_t devno;
+static struct cdev cnt_cdev;
+static char times = '0';
+
+static int cnt_open(struct inode *inode, struct file *fp) {
+    if (times &lt; '9') times++;
+    return 0;
+}
+static ssize_t cnt_read(struct file *fp, char __user *buf, size_t n, loff_t *off) {
+    if ([[copy_to_user]](buf, [[&amp;times]], 1)) return -1;
+    return 1;
+}
+static int cnt_close(struct inode *inode, struct file *fp) { return 0; }
+
+static struct file_operations fops = {
+    owner:   [[THIS_MODULE]],
+    open:    cnt_open,
+    read:    [[cnt_read]],
+    release: [[cnt_close]],
+};
+static int __init cnt_init(void) {
+    int ret = [[alloc_chrdev_region]](&amp;devno, S_N, N_D, "counter");
+    if (ret &lt; 0) return ret;
+    printk("major = %d\n", [[MAJOR]](devno));
+    [[cdev_init]](&amp;cnt_cdev, &amp;fops);
+    return [[cdev_add]](&amp;cnt_cdev, devno, N_D);
+}
+static void __exit cnt_exit(void) {
+    [[cdev_del]](&amp;cnt_cdev);
+    [[unregister_chrdev_region]](devno, N_D);
+}
+[[module_init]](cnt_init);
+[[module_exit]](cnt_exit);
+MODULE_LICENSE("GPL");</code></pre>
+{{FILLBAR}}
+<details class="ans"><summary>睇解釋</summary><div>
+<ul><li>read = kernel → user，所以 <code>copy_to_user(to = buf, from = &amp;times, 1)</code>。<code>times</code> 係 char 變數，要攞地址 <code>&amp;times</code>。</li>
+<li><code>file_operations</code> 嘅 <code>release</code> 對應 user 嘅 <code>close()</code>。</li>
+<li>init 次序：<b>攞號（alloc_chrdev_region）→ cdev_init（綁 fops）→ cdev_add（話俾 kernel 知）</b>；exit 次序相反：cdev_del → unregister_chrdev_region。</li>
+<li>Major 0、minor 0：<code>mknod /dev/counter c &lt;major&gt; 0</code>。第一次 <code>cat</code> 會見到 <code>1</code>（open 一次）。</li></ul>
+<p><b>考試見到 init 有三格就填</b>：alloc_chrdev_region → cdev_init → cdev_add。</p>
+</div></details></div>
+
+<div class="practice"><span class="src">Mock M4 · Lexical（14 分）</span>
+<h4>M4. RE 同 NFA → DFA</h4>
+<p>(a) C 語言嘅 hexadecimal literal 以 <code>0x</code> 或者 <code>0X</code> 開頭，跟住最少一個 hex digit（0–9、a–f、A–F）。用 D 代表 0–9、H 代表 {a, …, f, A, …, F}，寫 RE。（3 分）</p>
+<p>(b) 將下面 NFA 轉做 DFA，畫 ε-closure 對 input 嘅表，用 → 標 start、◎ 標 accepting。（11 分）</p>
+<figure class="fig"><svg viewBox="0 0 360 240" role="img" aria-label="mock NFA" style="max-width:360px">
+<defs><marker id="mk1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<g class="ln">
+<line x1="6" y1="90" x2="38" y2="90" marker-end="url(#mk1)"/>
+<path d="M48 72 C 35 35, 85 35, 72 72" marker-end="url(#mk1)"/>
+<line x1="82" y1="90" x2="148" y2="90" marker-end="url(#mk1)"/>
+<line x1="192" y1="90" x2="258" y2="90" marker-end="url(#mk1)"/>
+<path d="M272 72 C 230 10, 100 10, 66 70" marker-end="url(#mk1)"/>
+<line x1="280" y1="112" x2="280" y2="178" marker-end="url(#mk1)"/>
+<line x1="258" y1="194" x2="194" y2="194" marker-end="url(#mk1)"/>
+<line x1="194" y1="210" x2="258" y2="210" marker-end="url(#mk1)"/>
+<line x1="170" y1="112" x2="170" y2="176" marker-end="url(#mk1)"/>
+</g>
+<circle class="bx" cx="60" cy="90" r="20"/><text x="60" y="96" text-anchor="middle" font-weight="700">1</text>
+<circle class="bx" cx="170" cy="90" r="20"/><text x="170" y="96" text-anchor="middle" font-weight="700">2</text>
+<circle class="bx" cx="280" cy="90" r="20"/><text x="280" y="96" text-anchor="middle" font-weight="700">3</text>
+<circle class="bx" cx="280" cy="200" r="20"/><text x="280" y="206" text-anchor="middle" font-weight="700">4</text>
+<circle class="hl" cx="170" cy="200" r="22"/><circle cx="170" cy="200" r="17" fill="none" stroke="#0B7472" stroke-width="1.4"/><text x="170" y="206" text-anchor="middle" font-weight="700">5</text>
+<g font-size="14" text-anchor="middle"><text x="60" y="34">b</text><text x="115" y="82">ε</text><text x="225" y="82">a</text><text x="170" y="22">ε</text>
+<text x="292" y="150" text-anchor="start">b</text><text x="226" y="187">ε</text><text x="226" y="228">a</text><text x="160" y="150" text-anchor="end">b</text></g>
+</svg><figcaption>Start = 1，accepting = 5（雙圈）</figcaption></figure>
+<p>Transition 列表：1 →ε→ 2；1 →b→ 1；2 →a→ 3；3 →ε→ 1；3 →b→ 4；4 →ε→ 5；2 →b→ 5；5 →a→ 4。</p>
+<details class="ans"><summary>睇答案（Python 核對）</summary><div>
+<p>(a) <code>0(x|X)(D|H)+</code></p>
+<div class="tw"><table class="nostack">
+<tr><th>ε-closure</th><th class="c">a</th><th class="c">b</th></tr>
+<tr><td>→ A = {1, 2}</td><td class="c">B</td><td class="c">C</td></tr>
+<tr><td>B = {1, 2, 3}</td><td class="c">B</td><td class="c">D</td></tr>
+<tr><td>◎ C = {1, 2, 5}</td><td class="c">E</td><td class="c">C</td></tr>
+<tr><td>◎ D = {1, 2, 4, 5}</td><td class="c">E</td><td class="c">C</td></tr>
+<tr><td>◎ E = {1, 2, 3, 4, 5}</td><td class="c">E</td><td class="c">D</td></tr></table></div>
+<ol class="steps"><li>A = ε-closure({1}) = {1, 2}（1 行 ε 去 2）。</li>
+<li>A 讀 a：2 →a→ 3，得 {3}；ε-closure = {3, 1, 2} = B。</li>
+<li>A 讀 b：1 →b→ 1、2 →b→ 5，得 {1, 5}；ε-closure = {1, 2, 5} = C（有 5 ⇒ ◎）。</li>
+<li>B 讀 b：1→1、2→5、3→4，得 {1, 4, 5}；ε-closure = {1, 2, 4, 5} = D。</li>
+<li>C 讀 a：2→3、5→4，得 {3, 4}；ε-closure = {1, 2, 3, 4, 5} = E。其餘同樣做，直到冇新 state。</li></ol>
+<p><b>易錯</b>：每次 move 完<b>一定要再做 ε-closure</b>；集合入面有任何 accepting state，成個 DFA state 就係 accepting。</p>
+</div></details></div>
+
+<div class="practice"><span class="src">Mock M5 · Syntax（30 分）</span>
+<h4>M5. Block grammar：FIRST、FOLLOW、table、trace</h4>
+<div class="fx">$$\begin{aligned} B &\to \{\ L\ \} \\ L &\to T\,L \mid \varepsilon \\ T &\to \texttt{id} = E\ ; \ \mid\ B \\ E &\to \texttt{num} \mid \texttt{id} \end{aligned}$$</div>
+<p>Terminal：<code>{ } id = ; num</code>，start = B。(a) FIRST 同 FOLLOW（10 分）(b) LL(1) parsing table，係咪 LL(1)？（8 分）(c) 用 Matched／Stack／Input／Action 表 parse <code>{ id = num ; }$</code>，並畫 parse tree（12 分）</p>
+<details class="ans"><summary>睇答案（ll1.py 核對）</summary><div>
+<div class="tw"><table class="nostack">
+<tr><th>Non-terminal</th><th>FIRST</th><th>FOLLOW</th></tr>
+<tr><td>B</td><td>{ { }</td><td>{ $, id, {, } }</td></tr>
+<tr><td>L</td><td>{ id, {, ε }</td><td>{ } }</td></tr>
+<tr><td>T</td><td>{ id, { }</td><td>{ id, {, } }</td></tr>
+<tr><td>E</td><td>{ num, id }</td><td>{ ; }</td></tr></table></div>
+<p>點解 FOLLOW(B) 有 id、{、}：B 可以係 T（T → B），T 後面跟 L（L → T L），所以 FIRST(L) − ε = {id, {} 入 FOLLOW(T)，亦入 FOLLOW(B)；L 可以係 ε，所以 FOLLOW(L) = {}} 都入。</p>
+<div class="tw"><table class="nostack">
+<tr><th></th><th class="c">{</th><th class="c">}</th><th class="c">id</th><th class="c">=</th><th class="c">;</th><th class="c">num</th><th class="c">$</th></tr>
+<tr><td>B</td><td>B → { L }</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>L</td><td>L → T L</td><td>L → ε</td><td>L → T L</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>T</td><td>T → B</td><td></td><td>T → id = E ;</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>E</td><td></td><td></td><td>E → id</td><td></td><td></td><td>E → num</td><td></td></tr></table></div>
+<p>每格最多一條 production ⇒ <b>係 LL(1)</b>。</p>
+<div class="tw"><table class="nostack">
+<tr><th>Matched</th><th>Stack</th><th>Input</th><th>Action</th></tr>
+<tr><td></td><td>B $</td><td>{ id = num ; } $</td><td>B → { L }</td></tr>
+<tr><td></td><td>{ L } $</td><td>{ id = num ; } $</td><td>match {</td></tr>
+<tr><td>{</td><td>L } $</td><td>id = num ; } $</td><td>L → T L</td></tr>
+<tr><td>{</td><td>T L } $</td><td>id = num ; } $</td><td>T → id = E ;</td></tr>
+<tr><td>{</td><td>id = E ; L } $</td><td>id = num ; } $</td><td>match id</td></tr>
+<tr><td>{ id</td><td>= E ; L } $</td><td>= num ; } $</td><td>match =</td></tr>
+<tr><td>{ id =</td><td>E ; L } $</td><td>num ; } $</td><td>E → num</td></tr>
+<tr><td>{ id =</td><td>num ; L } $</td><td>num ; } $</td><td>match num</td></tr>
+<tr><td>{ id = num</td><td>; L } $</td><td>; } $</td><td>match ;</td></tr>
+<tr><td>{ id = num ;</td><td>L } $</td><td>} $</td><td>L → ε</td></tr>
+<tr><td>{ id = num ;</td><td>} $</td><td>} $</td><td>match }</td></tr>
+<tr><td>{ id = num ; }</td><td>$</td><td>$</td><td>accept</td></tr></table></div>
+<figure class="fig"><svg viewBox="0 0 360 230" role="img" aria-label="parse tree" style="max-width:360px">
+<g class="ln"><line x1="180" y1="28" x2="70" y2="68"/><line x1="180" y1="28" x2="180" y2="68"/><line x1="180" y1="28" x2="290" y2="68"/>
+<line x1="180" y1="82" x2="120" y2="118"/><line x1="180" y1="82" x2="250" y2="118"/>
+<line x1="120" y1="132" x2="40" y2="168"/><line x1="120" y1="132" x2="90" y2="168"/><line x1="120" y1="132" x2="145" y2="168"/><line x1="120" y1="132" x2="200" y2="168"/>
+<line x1="145" y1="180" x2="145" y2="210"/></g>
+<g text-anchor="middle" font-weight="700"><text x="180" y="22" class="tacc">B</text><text x="70" y="80">{</text><text x="180" y="80" class="tacc">L</text><text x="290" y="80">}</text>
+<text x="120" y="130" class="tacc">T</text><text x="250" y="130" class="tacc">L</text><text x="250" y="152" font-weight="400">ε</text>
+<text x="40" y="180">id</text><text x="90" y="180">=</text><text x="145" y="180" class="tacc">E</text><text x="200" y="180">;</text><text x="145" y="224">num</text></g>
+</svg><figcaption>橙色 = non-terminal，黑色 = terminal（葉）</figcaption></figure>
+</div></details></div>
+
+<h2 id="formula">五、Formula sheet 同易錯位</h2>
+<div class="key"><b>一分鐘重點</b><ul><li>呢度係考前最後 10 分鐘睇嘅嘢。冇 cheat sheet，所以要記入腦。</li></ul></div>
+<h3>i-node 最大檔案大小</h3>
+<p>Block size \(B\)，pointer size \(p\)，每個 block 裝到 \(k = B/p\) 個 pointer。有 \(D\) 個 direct、\(S\) 個 single indirect、\(DI\) 個 double、\(TI\) 個 triple：</p>
+$$\text{Max} = (D + Sk + DIk^2 + TIk^3)\,B$$
+<p>例：2018 Q1，block 4 KB、pointer 4 bytes ⇒ \(k = 1024\)；2 direct + 2 single indirect ⇒ (2 + 2 × 1024) × 4 KB = <b>8200 KB</b>。詳細喺 <a href="P3-L3.html">P3</a>。</p>
+<h3>Compiler 公式</h3>
+<div class="tw"><table class="stack">
+<tr><th>做咩</th><th>規則</th></tr>
+<tr><td>消除 left recursion</td><td>\(A \to A\alpha \mid \beta\) ⇒ \(A \to \beta A'\)，\(A' \to \alpha A' \mid \varepsilon\)</td></tr>
+<tr><td>Left factoring</td><td>\(A \to \alpha\beta_1 \mid \alpha\beta_2\) ⇒ \(A \to \alpha A'\)，\(A' \to \beta_1 \mid \beta_2\)</td></tr>
+<tr><td>FIRST(X₁X₂…)</td><td>加 FIRST(X₁) − ε；如果 X₁ 可以變 ε，再加 FIRST(X₂) − ε……全部都可以 ε 先加 ε</td></tr>
+<tr><td>FOLLOW</td><td>(1) $ ∈ FOLLOW(start)；(2) A → αBβ：FIRST(β) − ε 入 FOLLOW(B)；(3) A → αB 或者 β ⇒* ε：FOLLOW(A) 入 FOLLOW(B)</td></tr>
+<tr><td>LL(1) table</td><td>A → α：FIRST(α) 每個 terminal 填呢條；如果 ε ∈ FIRST(α)，FOLLOW(A) 每個（包括 $）都填</td></tr>
+<tr><td>Subset construction</td><td>Start = ε-closure({s})；新 state = ε-closure(move(T, a))；有 accepting NFA state 就係 accepting</td></tr>
+<tr><td>RE 優先次序</td><td>\(*\) &gt; concatenation &gt; \(|\)；\(r^+ = rr^*\)，\(r? = r \mid \varepsilon\)</td></tr></table></div>
+
+<h3>易錯位一覽</h3>
+<div class="tw"><table class="stack">
+<tr><th>位</th><th>錯嘅寫法</th><th>啱嘅寫法</th></tr>
+<tr><td>copy_from_user 次序</td><td>copy_from_user(buf, &amp;k, n)</td><td>copy_from_user(<b>to</b> &amp;k, <b>from</b> buf, n)；成功返 0</td></tr>
+<tr><td>file_operations 嘅 close</td><td>close: my_close</td><td><b>release</b>: my_close</td></tr>
+<tr><td>file_operations 嘅 ioctl</td><td>ioctl: f</td><td><b>unlocked_ioctl</b>: f（睇 reference 嘅 struct）</td></tr>
+<tr><td>Major number</td><td>MAJOR(&amp;devno)</td><td>MAJOR(devno)（傳值，唔係地址）</td></tr>
+<tr><td>alloc_chrdev_region</td><td>alloc_chrdev_region(devno, …)</td><td>alloc_chrdev_region(<b>&amp;devno</b>, baseminor, count, name)</td></tr>
+<tr><td>mknod 嘅 minor</td><td>一律寫 0</td><td>= alloc_chrdev_region 第二個參數（S_N）</td></tr>
+<tr><td>insmod／rmmod</td><td>rmmod xxx.ko</td><td>insmod xxx<b>.ko</b>；rmmod xxx</td></tr>
+<tr><td>exec 之後</td><td>以為後面嘅 printf 會行</td><td>exec 成功唔會返嚟</td></tr>
+<tr><td>PATH</td><td>以為 <code>b2</code> 會行現時目錄個檔</td><td>PATH 冇 <code>.</code> 就要打 <code>./b2</code></td></tr>
+<tr><td>Static local</td><td>以為喺 stack</td><td>static（包括 function 入面）喺 data segment</td></tr>
+<tr><td>Symbolic link</td><td>以為 mv 原檔之後仲讀到</td><td>Symlink 記嘅係<b>名</b>，原名唔見就斷</td></tr>
+<tr><td>ε-closure</td><td>move 完唔再做 closure</td><td>每次 move 之後都要做</td></tr>
+<tr><td>FOLLOW</td><td>放 ε 入 FOLLOW</td><td>FOLLOW <b>永遠冇 ε</b>，只有 terminal 同 $</td></tr>
+<tr><td>Parse trace 推 stack</td><td>X → Y₁Y₂Y₃ 按次序推</td><td>倒轉推，令 Y₁ 喺最頂</td></tr>
+<tr><td>grep 包子目錄</td><td>grep 'x' *</td><td>grep -r 'x' .</td></tr>
+<tr><td>find 類型</td><td>-type r</td><td>-type f（regular file）、d（directory）</td></tr>
+</table></div>
