@@ -1,0 +1,98 @@
+
+<h2 id="demo">三、完整示範：2025 B.3（15 分）</h2>
+<details class="shot paper"><summary>原卷：2025 B.2、B.3.1（Page 5 of 45）</summary><div><img src="img/pp25-B2B3.jpg" alt="2025 B.2 B.3.1" loading="lazy"></div></details>
+<details class="shot paper"><summary>原卷：2025 B.3.1 hint、B.3.2–B.3.4（Page 6 of 45）</summary><div><img src="img/pp25-B3b.jpg" alt="2025 B.3.2-3.4" loading="lazy"></div></details>
+<h4>題目逐句睇</h4>
+<ul class="read">
+<li><b>B.3.1</b>「use the grep command to find all C-style words … start with letter 'v' in all files in the current directory and its descendant directories」→ grep + 遞迴（-r）+ 起點 <code>.</code>；個字要以 v 開頭。</li>
+<li>「use the extended regular expression」→ <code>-E</code>。「Hint: identifier must start with an English letter or '_', followed by letters or digits or '_'」→ v 之後跟 <code>[a-zA-Z0-9_]*</code>。「≤35 characters」。</li>
+<li><b>B.3.2</b>「find the paths of all regular files with the postfix of .c in the directory tree starting from the current directory」→ <code>find . -type f -name "*.c"</code>，≤30。</li>
+<li><b>B.3.3</b>「also print … the contents of these files, one after another … a single line command that starts with cat」→ cat + 反引號包住 B.3.2 嘅 find，≤35。</li>
+<li><b>B.3.4</b>「first sort … dictionary order and eliminate all duplicated lines … exploit the sort command」→ <code>| sort -u</code>，≤47。</li></ul>
+<ol class="steps">
+<li><b>B.3.1</b>：<code>grep -rE "\bv[a-zA-Z0-9_]*" .</code>（29 字元）。<code>\b</code> 令 v 一定係字頭；之後 0 個或以上 identifier 字元。</li>
+<li><b>B.3.2</b>：<code>find . -type f -name "*.c"</code>（26）。</li>
+<li><b>B.3.3</b>：<code>cat `find . -type f -name "*.c"`</code>（32）。</li>
+<li><b>B.3.4</b>：<code>cat `find . -type f -name "*.c"` | sort -u</code>（42）。</li>
+<li>實測：喺 container 建咗 a.c、sub/deep/b.c、sub/notc.txt、一個叫 d.c 嘅目錄，四條指令輸出都符合預期（d.c 目錄冇被當檔案，dev_v 冇被當 v 開頭）。</li></ol>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>grep：-r 遞迴 + -E + \b + v[a-zA-Z0-9_]* + . ｜ find：. -type f -name "*.c" ｜ cat `find…` ｜ … | sort -u ｜ 逐條數字元。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>B.3.1 <code>grep -rE "\bv[a-zA-Z0-9_]*" .</code> &nbsp;(29 characters; add <code>-o</code> → <code>grep -rEo …</code> (30) to print only the matched words)</p>
+<p>B.3.2 <code>find . -type f -name "*.c"</code> &nbsp;(26)</p>
+<p>B.3.3 <code>cat `find . -type f -name "*.c"`</code> &nbsp;(32)</p>
+<p>B.3.4 <code>cat `find . -type f -name "*.c"` | sort -u</code> &nbsp;(42)</p></div>
+<div class="mark"><b>評分重點</b><ul><li>B.3.1：遞迴（-r／-R）、ERE（-E）、字頭（\b 或 \&lt;）、identifier 字元集、起點 .。冇官方答案；按卷尾 man page（有 -E、-e、-r、\b、\&lt;）寫。</li><li>B.3.2：-type f 同 -name 都要；pattern 加引號。</li><li>B.3.3：一定要反引號（或 $( )），唔係 pipe。</li><li>B.3.4：-u 刪重複；預設已經係字典序（要更穩陣可加 -d：<code>sort -du</code>，45 字元仍然合格）。</li></ul></div>
+</div></details>
+
+<h2 id="past">四、Past paper + Quiz 全答</h2>
+<h3 id="p25">2025 B.2.1（2 分）gcc</h3>
+<ul class="read"><li>「b2.c is stored in /home/cpslab/ and you are currently in this directory」→ 唔使寫 path。</li><li>「compile and link … to an executable file called b2, and store b2 in the current directory」→ <code>-o b2</code>。「most succinct … more than 15 characters will get 0 mark」。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>gcc + source + -o + 名。</div>
+<div class="full"><b>Answer</b><p><code>gcc b2.c -o b2</code> &nbsp;(14 characters; <code>gcc -o b2 b2.c</code> is equivalent)</p></div>
+<div class="mark"><b>評分重點</b>唔好加 <code>./</code> 或完整 path（會超字元）；冇 -o 會出 a.out ⇒ 錯。B.2.2（execvp 輸出）喺 <a href="P2-L2.html#demo">P2</a>。</div></div></details>
+
+<h3 id="p18">2018 Q3（10 分）Polling vs interrupt</h3>
+<details class="shot paper"><summary>原卷：2018 Q3</summary><div><img src="img/pp18-Q3.jpg" alt="2018 Q3" loading="lazy"></div></details>
+<ul class="read"><li>「major differences between polling vs interrupt-based device drivers」→ 至少比較 3 方面（點知 device 好咗、CPU 用量、複雜度／latency）。「Which approach is better in your opinion?」→ 要表態 + 理由 + 條件。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>Polling：CPU 不斷檢查 status register（busy wait）→ 簡單但浪費 CPU。Interrupt：device 準備好就發 IRQ → CPU 同 device 並行 → 要 handler、race condition 保護。一般 interrupt 好啲；事件好密／要極低延遲先 polling。</div>
+<div class="full"><b>完整英文答案</b>
+<ul><li><b>Detection</b>: In a polling driver, the CPU repeatedly reads the device status register in a loop to check whether the device is ready. In an interrupt-based driver, the device raises an interrupt request (IRQ) through the interrupt controller when it is ready, and the CPU jumps to the registered interrupt handler (registered with <code>request_irq</code>).</li>
+<li><b>CPU utilization</b>: Polling wastes CPU time in busy waiting and may lock up the system; with interrupts the CPU and the slow device work in parallel and the CPU can run other processes.</li>
+<li><b>Complexity</b>: Polling is simple and its timing is predictable. Interrupts need an interrupt handler, context switching, and protection against race conditions (e.g., spinlocks, atomic variables), so the driver is more complex.</li>
+<li><b>Latency/overhead</b>: For very frequent events, the overhead of handling many interrupts can exceed polling cost.</li></ul>
+<p><b>Opinion</b>: Interrupt-based drivers are generally better because most I/O devices are much slower than the CPU, so interrupts avoid wasting CPU cycles. Polling is better only when the device is very fast or events are extremely frequent, or in very simple systems.</p></div>
+<div class="mark"><b>評分重點</b>至少 3 個比較點 + 表態 + 理由。出處：L0 p.13–19、05-II p.25–26、04 p.18（busy wait）。舊老師題，原評分方式唔知。</div></div></details>
+
+<h3 id="quiz">Canvas Quiz 1（老師出嘅練習，優先度僅次 past paper）</h3>
+<p>以下係你之前貼嘅 Quiz 1 文字版入面同 P1 有關嘅題；其餘（Q2 pointer、Q4 file I/O、Q6 link、Q7 execvp）分別喺 <a href="P2-L2.html">P2</a>／<a href="P3-L3.html">P3</a>。</p>
+<p class="q">Quiz 1 Q1：邊種應用逼 OS 由 time-slicing 演變做 real-time OS？</p>
+<details class="ans"><summary>睇答案</summary><div><div class="k3"><b>🔑</b>Real-time = 嚴格 deadline ⇒ <b>Piloting airplanes</b>。</div><p>PowerPoint、上網、SSH、文書處理遲少少冇事；訓練 neural network 只求總時間短；只有駕駛飛機要每個 job 喺 deadline 前完成（L0 p.5：very strict response time requirements, every job has a strict deadline）。</p></div></details>
+<p class="q">Quiz 1 Q3：以下邊樣唔涉及 interrupt？（printf、fsync、process scheduling、strlen(s)）</p>
+<details class="ans"><summary>睇答案</summary><div><div class="k3"><b>🔑</b><b>strlen(s)</b>：純 user space 數 byte。</div><ul><li>printf → write system call（trap = software interrupt）+ terminal I/O。</li><li>fsync → 寫 disk，disk 完成會發 hardware interrupt。</li><li>Process scheduling → 靠 timer interrupt。</li></ul></div></details>
+<p class="q">Quiz 1 Q5：搵所有 .c 檔入面有 printf 嘅行？</p>
+<details class="ans"><summary>睇答案</summary><div><div class="k3"><b>🔑</b><code>grep 'printf' `find . -name '*.c'`</code>：反引號將 find 嘅結果變做 grep 嘅檔案參數。</div><p>用 <code>|</code> ⇒ grep 只喺檔名入面搵；用 <code>&lt;</code>／<code>&gt;</code> ⇒ 當咗 find／grep 係檔案名。（就係 Demo Task 13 + 2025 B.3.3 嘅組合。）</p></div></details>
+
+<h2 id="drill">五、Drill：預測指令題</h2>
+<p>全部喺 Linux container 實測過。先自己寫、數字元，再撳答案。</p>
+<div class="practice"><span class="src">Drill 1 · Demo Task 12 款（≤30 字元）</span><p>印出目前目錄樹入面所有 <code>.h</code> 檔嘅行數。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>wc -l `find . -name "*.h"`</code>（26 字元）。輸出每個檔案行數 + total。要只計 regular file：<code>wc -l `find . -type f -name "*.h"`</code>（34）。</p></div></details></div>
+<div class="practice"><span class="src">Drill 2 · Demo Task 13 款（≤40 字元）</span><p>喺所有 .c 檔入面搵 <code>printf</code>，同時印前後 2 行 context。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>grep -C 2 printf `find . -name "*.c"`</code>（37 字元）；或者 <code>grep -r -C 2 --include="*.c" printf .</code>（39）。</p></div></details></div>
+<div class="practice"><span class="src">Drill 3 · ERE（≤40 字元）</span><p>遞迴搵所有以 <code>#include</code> 開頭嘅行，再數有幾多行。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>grep -rE "^#include" . | wc -l</code>（30 字元）。<code>^</code> = 行頭。</p></div></details></div>
+<div class="practice"><span class="src">Drill 4 · ERE pattern</span><p>寫 grep -E pattern：C 嘅十六進制常數（0x 或 0X 開頭，之後至少一個 hex digit）。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>grep -rE "\b0[xX][0-9a-fA-F]+\b" .</code>：<code>+</code> = 至少一個。</p></div></details></div>
+<div class="practice"><span class="src">Drill 5 · Redirection + pipe（Demo Task 5）</span><p>將目前目錄 <code>ls -l</code> 嘅行數寫入 log3.txt；再將 who 嘅結果加喺 log.txt 尾。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>ls -l | wc -l &gt; log3.txt</code>；<code>who &gt;&gt; log.txt</code>。</p></div></details></div>
+<div class="practice"><span class="src">Drill 6 · Shell script（Demo Task 10）</span><p>寫 script：如果 $1 存在就印佢嘅行數，再印 $2 粒星；否則印 not exist。</p>
+<details class="ans"><summary>睇答案</summary><div><p>見第二部分卡 12 嘅 script（bash 實測：<code>bash t10.sh a.c 5</code> → <code>lines: 3</code> + <code>*****</code>）。</p></div></details></div>
+
+<h2 id="fill">六、填充</h2>
+<div class="practice fill"><span class="src">Fill 1 · 2025 B.2.1、B.3（照抄練手感）</span>
+<pre><code>B.2.1  [[gcc b2.c -o b2§gcc -o b2 b2.c]]
+B.3.1  grep [[-rE§-RE§-r -E§-R -E]] "\bv[a-zA-Z0-9_]*" .
+B.3.2  find . -type [[f]] -name [["*.c"§'*.c']]
+B.3.3  cat [[`find . -type f -name "*.c"`§$(find . -type f -name "*.c")]]
+B.3.4  cat `find . -type f -name "*.c"` | [[sort -u]]</code></pre>{{FILLBAR}}</div>
+<div class="practice fill"><span class="src">Fill 2 · 符號同 option</span>
+<pre><code>Append stdout to a file:            [[>>]]
+Take stdin from a file:             [[<]]
+Use output of a command as args:    [[``§`§$()]]
+Run in background:                  [[&]]
+grep: extended regex option         [[-E]]
+grep: recursive option              [[-r§-R]]
+grep: 2 lines of context            [[-C 2§-C2]]
+ERE: word boundary                  [[\b§\<]]
+ERE: one or more                    [[+]]
+find: regular file                  [[-type f]]
+sort: remove duplicates             [[-u]]</code></pre>{{FILLBAR}}</div>
+<div class="practice fill"><span class="src">Fill 3 · Interrupt 6 步（L0 p.19）</span>
+<pre><code>1. Set the system into [[kernel mode§kernel]]
+2. Determine the interrupt [[number]] (from PIC or instruction)
+3. Read the interrupt [[table]] entry   (memloc = iptr + 8 * intNum)
+4. Save the process state, especially the [[program counter§PC]], to the [[stack]]
+5. Save the [[error code]] to the stack (if it exists)
+6. Load the program counter with the value in the interrupt table → run the interrupt [[routine§handler]]</code></pre>{{FILLBAR}}</div>

@@ -1,0 +1,270 @@
+<h1>P2 · L2 Unix Processes（fork、wait、exec、zombie、daemon）</h1>
+<p class="sub">2025 B.1 + B.2.2 共 7 分 + Quiz 1 Q2／Q7 · 對應 L2_Unix Processes（Demo Task 1–12）、Lab3 · 程式全部用 gcc 實際跑過（verify/c2/）</p>
+<ul class="toc">
+<li><a href="#exam">一、點考</a></li><li><a href="#notes">二、筆記：由零講起（9 張卡）</a></li>
+<li><a href="#demo">三、完整示範：2025 B.1</a></li><li><a href="#past">四、Past paper + Quiz 全答</a></li>
+<li><a href="#drill">五、Drill：fork 計數／輸出</a></li><li><a href="#fill">六、填充</a></li>
+<li><a href="#mcq">七、T/F + MC</a></li><li><a href="#short">八、短答題</a></li><li><a href="#faq">九、常見疑問</a></li></ul>
+
+<h2 id="exam">一、點考</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>fork 之後 parent、child 各有一份 memory</b>：child 改變數，parent 睇唔到（2025 B.1：v1–v4 全部印 0）。</li>
+<li>變數放邊：<b>local（非 static）→ stack</b>；global、static（包括 function 入面嘅 static）→ data／bss（global/static data 區）。</li>
+<li><b>exec 成功就唔會返嚟</b>：execvp 之後嘅 printf 唔會行（2025 B.2.2 只印 pwd）。exec 失敗先會行落去（Quiz 1 Q7）。</li>
+<li>execvp 嘅 p = 用 PATH 搵程式；shell 打 <code>b2</code>（冇 <code>./</code>）都係靠 PATH。</li></ul></div>
+<div class="tw"><table class="stack"><tr><th>卷</th><th>題</th><th>考咩</th><th>分</th><th>位置</th></tr>
+<tr><td>2025</td><td>B.1.1–B.1.4</td><td>fork 後 child 改 v1–v4，parent wait 完印乜</td><td>2</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>B.1.5</td><td>邊啲變數喺 stack（v1–v4，全對先有分）</td><td>2</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>B.2.2</td><td>喺 /home/cpslab 打 b2：execvp("pwd") 嘅輸出</td><td>3</td><td><a href="#p25">四</a></td></tr>
+<tr><td>Quiz 1</td><td>Q7</td><td>fork + execvp("ls")，PATH=.:/usr</td><td>—</td><td><a href="#quiz">四</a></td></tr>
+<tr><td>Quiz 1</td><td>Q2</td><td><code>char * const * argv</code>：邊行 compile error</td><td>—</td><td><a href="#quiz">四</a></td></tr></table></div>
+<h3>答題步驟（讀 fork／exec 程式）</h3>
+<ol class="steps">
+<li>畫時間線：fork 嗰一刻開兩條線（parent、child），標返 fork 嘅 return 值（child 得 0，parent 得 child PID）。</li>
+<li>逐條線行：每條線有自己一份變數；改一邊唔影響另一邊（copy）。</li>
+<li>見到 <code>exec*</code>：成功 ⇒ 嗰條線之後嘅 code 全部消失，改行新程式；失敗（return -1）⇒ 繼續行落去。</li>
+<li>見到 <code>wait</code>：parent 停喺度等 child 完。輸出次序跟住 wait 決定。</li></ol>
+
+<h2 id="notes">二、筆記：由零講起</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Process = 執行緊嘅 program（dynamic）；program 係靜態檔案。Process 係搶資源嘅基本單位，CPU scheduler 排佢。</li>
+<li>fork 複製成個 process（child 由 fork 之後嗰行繼續）；exec 用新程式覆蓋自己；wait 等 child 完。</li>
+<li>Parent 唔 wait、child 已經死 ⇒ <b>zombie</b>；parent 先死 ⇒ child 變 <b>orphan</b>；永遠喺背景行 ⇒ <b>daemon</b>。</li></ul></div>
+
+<div class="concept" id="c1">
+<h3>1. Process 係咩？Program 點變 process</h3>
+<div class="one"><b>一句講完：</b>Process 係「已經開始、未結束」嘅 program 執行；OS 將 program 讀入 memory、俾 PID、開 process structure、分資源、設定初始狀態，佢就開始跑。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>Process is dynamic，program is static。</li><li>五步：讀入 memory → 分配唯一 PID → kernel 建 process structure instance → 分配資源 → 設 s(e,0)，之後狀態按 program logic 同 OS 推進。</li><li>Slide 嘅數學睇法：process = 一串狀態 {s(e,i)}，相鄰狀態有因果關係。</li></ul></div>
+<details class="shot"><summary>Slide L2 p.4、p.6：定義；program → process</summary><div><img src="img/L2-p04.jpg" alt="L2 p.4" loading="lazy"><img src="img/L2-p06.jpg" alt="L2 p.6" loading="lazy"><ul>
+<li>p.4：A process is an instance of a program in execution；basic unit for competing resources；CPU scheduler 嘅 basic active entity。</li>
+<li>p.6：program read into memory → unique process ID → process structure instance → resources allocated → initial state s(e,0)。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>「Program 同 process 一樣」✗：同一個 program 可以有好多個 process。</li></ul>
+</div>
+
+<div class="concept" id="c2">
+<h3>2. Thread、共用資源、process image（變數放邊）</h3>
+<div class="one"><b>一句講完：</b>Thread（lightweight process）同一個 process 嘅其他 thread 共用 code、global/static data、heap、檔案；每個 thread 有自己嘅 registers、stack、thread specific code；成個 snapshot 叫 process image。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>共用</b>：common code（例如 printf library）、common data（<b>global／static variables</b>、heap、command line arguments、environment variables）、shared peripheral resources（file meta info／content）。</li>
+<li><b>唔共用</b>：registers、<b>stack（每個 function call 嘅 local variables）</b>、thread specific code。</li>
+<li>2025 B.1.5：v3（main 入面普通 local）喺 stack；v1（global）、v2（static global）、v4（static local）喺 data 區（我用 <code>nm</code> 實測：三個都喺 bss 段）。</li>
+<li>Linux 實作：唔分 thread／process，全部係 copy-on-write（COW）process，叫 task；user level 標準介面係 PThread。</li></ul></div>
+<details class="shot"><summary>Slide L2 p.10：Threads（lightweight processes）時間圖</summary><div><img src="img/L2-p10.jpg" alt="L2 p.10" loading="lazy"><ul><li>左：兩個 process 各自用資源；右：兩個 thread 輪流跑，共用紅色條（例如 &lt;cstdio&gt; library 嘅 memory）⇒ 慳資源。</li></ul></div></details>
+<details class="shot"><summary>Slide L2 p.13：What resources to share and what not to share</summary><div><img src="img/L2-p13.jpg" alt="L2 p.13" loading="lazy"><ul><li>虛線左邊三格 = 共用（common code、common data、shared peripheral）；右邊每個 thread 自己一套 Registers、Stack、thread specific code。紅字問：How to partition registers?</li></ul></div></details>
+<details class="shot"><summary>Slide L2 p.16：Process Image</summary><div><img src="img/L2-p16.jpg" alt="L2 p.16" loading="lazy"><ul><li>右上：A snapshot of the current state of the process is called a process image，又叫 execution environment image、address space image。紅框 = image 包含嘅部分。</li></ul></div></details>
+<span class="lab pic">圖解：b1.c 嘅變數喺邊</span>
+<figure class="fig"><svg viewBox="0 0 420 220" role="img" aria-label="memory layout" style="max-width:420px">
+<rect x="20" y="10" width="200" height="40" rx="6" class="fred"/><text x="120" y="35" text-anchor="middle" font-size="12">Stack：v3（local）、pid、status</text>
+<rect x="20" y="58" width="200" height="30" rx="6" class="bx"/><text x="120" y="78" text-anchor="middle" font-size="12">↓ ↑（空位）</text>
+<rect x="20" y="96" width="200" height="34" rx="6" class="bx"/><text x="120" y="117" text-anchor="middle" font-size="12">Heap（malloc）</text>
+<rect x="20" y="138" width="200" height="40" rx="6" class="fmap"/><text x="120" y="156" text-anchor="middle" font-size="12">Data／BSS：v1、v2、v4</text><text x="120" y="171" text-anchor="middle" font-size="10" class="small">global、static global、static local</text>
+<rect x="20" y="186" width="200" height="28" rx="6" class="bx"/><text x="120" y="205" text-anchor="middle" font-size="12">Code（text）</text>
+<text x="240" y="35" font-size="12">← thread 自己一份</text><text x="240" y="160" font-size="12">← thread 之間共用</text>
+<text x="240" y="190" font-size="11" class="small">fork 之後：parent 同 child</text><text x="240" y="205" font-size="11" class="small">各自一份全部（copy）</text>
+</svg><figcaption>紅 = stack（B.1.5 答案只有 v3），藍 = global／static data</figcaption></figure>
+<span class="lab trap">易錯</span><ul><li><b>static local（v4）唔喺 stack</b>，雖然佢寫喺 function 入面。</li><li>Thread 共用 data；但 fork 出嚟嘅 process 唔共用（各自一份）。</li></ul>
+</div>
+
+<div class="concept" id="c3">
+<h3>3. Process 管理資料：PID、PPID、UID、ps</h3>
+<div class="one"><b>一句講完：</b>Kernel 為每個 process 記 PID、parent 嘅 PPID、owner 嘅 UID；用 getpid／getppid／getuid 攞；ps 列出嚟。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>Process 之間有 parent-child 階層；child 出世時繼承 parent 所有屬性，之後可以改（連 code image 都可以換）。</li><li><code>ps</code> 你嘅 process；<code>ps -a</code> 包埋其他 user／terminal（唔包 shell）；<code>ps -l</code> 長格式（UID、PID、PPID、status）。</li><li>POSIX：pid_t 可以係 int 或 long，所以 printf 時 cast <code>(long)</code>。</li></ul></div>
+<details class="shot"><summary>Slide L2 p.18–20：meta info、ps、POSIX API</summary><div><img src="img/L2-p18.jpg" alt="L2 p.18" loading="lazy"><img src="img/L2-p19.jpg" alt="L2 p.19" loading="lazy"><img src="img/L2-p20.jpg" alt="L2 p.20" loading="lazy"><ul>
+<li>p.18：PID、PPID、UID；owner 對 process 有特權。p.19：ps、ps -a、ps -l。</li>
+<li>p.20：Demo Task 2：<code>printf("Process ID: %ld\n", (long)getpid());</code> 等；POSIX = IEEE 嘅 OS 兼容標準。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>getppid 係 parent PID，唔係「previous」。</li></ul>
+</div>
+
+<div class="concept" id="c4">
+<h3>4. fork()：一變二，靠 return 值分身份</h3>
+<div class="one"><b>一句講完：</b>fork 會複製 parent 嘅 image 同 kernel data 做 child（改 PID、PPID），兩個都由 fork 之後繼續行；fork 喺 child 返 0，喺 parent 返 child 嘅 PID，失敗返 -1。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Kernel 做嘅嘢（p.21）：開新 memory + kernel 結構 → 複製 parent 嘅 → 加入 Ready set → 兩個都返 control。</li>
+<li>Demo Task 3 輸出：<code>Before: my pid is 4170</code>、<code>After: my pid is 4170, fork() said 4171</code>、<code>After: my pid is 4171, fork() said 0</code>。</li>
+<li>連續 n 個 fork()（冇 if）⇒ 2ⁿ 個 process（我實測 3 個 fork 印 8 行）。</li></ul></div>
+<details class="shot"><summary>Slide L2 p.21：fork 喺 kernel 做咩</summary><div><img src="img/L2-p21.jpg" alt="L2 p.21" loading="lazy"><ul><li>Allocate memory + kernel data structure → copy parent image + kernel data（改 PID、PPID）→ add to Ready → return control to both。</li></ul></div></details>
+<details class="shot"><summary>Slide L2 p.23、p.25–26：forkdemo 輸出；return 值；parent／child 分支</summary><div><img src="img/L2-p23.jpg" alt="L2 p.23" loading="lazy"><img src="img/L2-p25.jpg" alt="L2 p.25" loading="lazy"><img src="img/L2-p26.jpg" alt="L2 p.26" loading="lazy"><ul>
+<li>p.23：Before 印一次（fork 前），After 印兩次；parent 嘅 fork() said 4171，child said 0。</li>
+<li>p.25：fork() returns 0 to the child and the child's PID to the parent；child 之後可以 exec 或者繼續用複製嘅 code。</li>
+<li>p.26：Demo Task 4：<code>if ((ret = fork()) == 0) { child } else if (ret &gt; 0) { parent }</code>。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Child 唔係由 main 開頭行，係由 fork 之後嗰行。</li><li>fork 失敗只係 parent 收 -1，冇 child。</li></ul>
+</div>
+
+<div class="concept" id="c5">
+<h3>5. Chain vs fan（Demo Task 5、6）</h3>
+<div class="one"><b>一句講完：</b>Chain：parent fork 完就 break，child 繼續 fork（1→2→3→4 一條線）；fan：child break，parent 繼續 fork（1 生 2、3、4）。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>Chain：<code>if (childpid = fork()) break;</code>（非 0 = parent 走）。實測每個 process 嘅 i：1、2、3、4（最後一個 child i = 4）。</li><li>Fan：<code>if ((childpid = fork()) &lt;= 0) break;</code>（child 同 error 走）。實測：3 個 child 嘅 i = 1、2、3，parent i = 4。</li></ul></div>
+<details class="shot"><summary>Slide L2 p.27–28：chain、fan</summary><div><img src="img/L2-p27.jpg" alt="L2 p.27" loading="lazy"><img src="img/L2-p28.jpg" alt="L2 p.28" loading="lazy"><ul><li>p.27 右邊：Process 1 → 2 → 3 → 4（直線）。p.28 右邊：Process 1 下面分出 2、3、4。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<div class="grid2"><div class="fb"><b>Chain</b><br>P1 (i=1) → P2 (i=2) → P3 (i=3) → P4 (i=4)<br>每個 parent 只有一個 child</div><div class="fb hl2"><b>Fan</b><br>P1 (i=4) ─┬ P2 (i=1)<br>　　　　　├ P3 (i=2)<br>　　　　　└ P4 (i=3)</div></div>
+<span class="lab trap">易錯</span><ul><li>睇清楚 break 條件係 <code>fork()</code>（非 0）定 <code>fork() &lt;= 0</code>。</li></ul>
+</div>
+
+<div class="concept" id="c6">
+<h3>6. wait()、orphan、zombie</h3>
+<div class="one"><b>一句講完：</b><code>wait(&amp;stat)</code> 令 parent 停低等 child 結束（或者收到 signal）；parent 先死 ⇒ child 變 orphan；child 死咗但 parent 未 wait ⇒ child 變 zombie（image 冇咗但 kernel meta info／task struct 仲喺度）。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>wait 返 child 嘅 PID（&gt;0）；冇 child ⇒ -1、errno = ECHILD；被 signal 打斷 ⇒ -1、errno = EINTR。</li>
+<li>如果已經有 child 結束咗但未被 wait，wait 即刻返。stat 存 child 嘅 exit status。</li>
+<li>Orphan 係 poor practice：用戶可能唔知仲有 process 行緊（例如無限 loop），logout 之後都仲行。</li>
+<li>Demo Task 7：chain + <code>while (childpid != (waitreturn = wait(&amp;status)))</code>，<code>-1</code> 而唔係 EINTR 就 break ⇒ 每個 process 等自己嘅 child，由最尾嗰個開始印。</li></ul></div>
+<details class="shot"><summary>Slide L2 p.29–32：wait、orphan、errno、Demo Task 7</summary><div><img src="img/L2-p29.jpg" alt="L2 p.29" loading="lazy"><img src="img/L2-p30.jpg" alt="L2 p.30" loading="lazy"><img src="img/L2-p31.jpg" alt="L2 p.31" loading="lazy"><img src="img/L2-p32.jpg" alt="L2 p.32" loading="lazy"><ul>
+<li>p.29：pid_t wait(int *stat)；pause 直到 child terminate／stop 或收到 signal；冇 child 或者已經有未 wait 嘅 child 就即刻返。</li>
+<li>p.30：parent 先 terminate ⇒ orphan；stat 存 exit status；orphan 係 poor practice。</li>
+<li>p.31：return 正數 = child PID；-1 + errno：ECHILD（冇 child）、EINTR（signal）。</li>
+<li>p.32：Only one forked process is a child of the original process（chain）。</li></ul></div></details>
+<details class="shot"><summary>Slide L2 p.40：Process termination（zombie）</summary><div><img src="img/L2-p40.jpg" alt="L2 p.40" loading="lazy"><ul><li>Terminate 時 OS：取消 timers／signals、釋放 virtual memory、釋放 locks、關檔案、通知 parent。</li><li>Parent 冇喺 wait ⇒ child 嘅 kernel meta info（task struct）留低，image 冇咗 ⇒ <b>zombie</b>。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Zombie ≠ orphan：zombie 係「死咗未收屍」（child 死、parent 未 wait），orphan 係「冇咗老豆」（parent 死、child 仲生）。</li></ul>
+</div>
+
+<div class="concept" id="c7">
+<h3>7. exec 家族：用新程式覆蓋自己</h3>
+<div class="one"><b>一句講完：</b>exec 將新 executable 同參數載入目前 process image 再行 main；成功就<b>永遠唔返</b>（PID 唔變）；傳統用法：fork 後 child exec 新程式，parent 繼續原本 code。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>字母意思：<b>l</b> 參數一個個列（list，最尾 NULL）；<b>v</b> 參數用 array（vector）；<b>p</b> 用 PATH 搵檔案（只俾檔名）；<b>e</b> 自己傳 environment。</li>
+<li>六個：execl、execlp、execle、execv、execvp、execvpe。arg0 慣例 = 程式名。</li>
+<li>已開嘅 file descriptor 喺新 image 保持開住（除非 FD_CLOEXEC／O_CLOEXEC）⇒ child 繼承 stdin、stdout、stderr。</li>
+<li>Demo Task 10：oldimage 印 <code>Old image: pid=12369</code> → execlp newimage → <code>New image: pid=12369</code>（同一個 PID），<code>Old image: hello</code> <b>唔會</b>印。</li>
+<li>execvp 搵 PATH（man page）：檔名冇 <code>/</code> 就逐個 PATH 目錄搵；有 <code>/</code> 就直接用個 path。</li></ul></div>
+<details class="shot"><summary>Slide L2 p.33–35：exec 概念；Demo Task 8、9</summary><div><img src="img/L2-p33.jpg" alt="L2 p.33" loading="lazy"><img src="img/L2-p34.jpg" alt="L2 p.34" loading="lazy"><img src="img/L2-p35.jpg" alt="L2 p.35" loading="lazy"><ul>
+<li>p.33：exec overlay calling process；成功 never returns；fork-exec 組合。</li>
+<li>p.34：Task 8：child <code>execl("/user/bin/ls", "ls", "-l", NULL)</code>（⚠️ slide 筆誤，應係 /usr/bin/ls），失敗 perror + exit(1)；parent <code>wait(&amp;status)</code>。</li>
+<li>p.35：Task 9：<code>argv[0]="ls"; argv[1]="-l"; argv[2]=0;</code> + <code>execvp("ls", argv)</code>。</li></ul></div></details>
+<details class="shot"><summary>Slide L2 p.37–39：l／v／e／p 意思；fd 保持開；exec has no return</summary><div><img src="img/L2-p37.jpg" alt="L2 p.37" loading="lazy"><img src="img/L2-p38.jpg" alt="L2 p.38" loading="lazy"><img src="img/L2-p39.jpg" alt="L2 p.39" loading="lazy"><ul>
+<li>p.37：l = list of const char * ending with NULL；v = array；e = environment pairs；p = PATH search。</li>
+<li>p.38：opened fd remains open in new image unless FD_CLOEXEC／O_CLOEXEC。</li>
+<li>p.39：oldimage／newimage 實驗，兩個 pid 一樣，第二個 printf 冇出。</li></ul></div></details>
+<span class="lab pic">圖解：fork + exec + wait</span>
+<div class="mflow"><div class="mfcol"><div class="fb">parent：fork()</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb hl2">child (0)：execvp("ls", argv)<br>→ 變咗 ls，原本 code 冇晒</div><div class="fb">parent (PID)：wait(&amp;status)</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb ac2">ls 完 → parent wait 返 → 繼續</div></div></div>
+<span class="lab trap">易錯</span><ul><li>exec <b>唔會開新 process</b>（PID 一樣）；開 process 係 fork。</li><li>參數 array／list 最尾一定要 NULL。</li><li>execl 要 full path，execlp／execvp 只俾名就得。</li></ul>
+</div>
+
+<div class="concept" id="c8">
+<h3>8. Process 點結束：normal vs abnormal</h3>
+<div class="one"><b>一句講完：</b>Normal：main return、隱含 return、exit()、_exit()；abnormal：abort（SIGABRT）或者收到會終止嘅 signal，可能 core dump，exit handler 唔會行。</div>
+<div class="key"><b>一分鐘重點</b><ul><li><code>exit(status)</code> 先 call user 註冊嘅 exit handler（atexit）同 flush stdio，再 call <code>_exit</code>。</li><li>Exit status 0 = success，非 0 = 出錯；parent 經 wait 攞到（status &amp; 0xFF）。</li></ul></div>
+<details class="shot"><summary>Slide L2 p.41–42：normal／abnormal termination</summary><div><img src="img/L2-p41.jpg" alt="L2 p.41" loading="lazy"><img src="img/L2-p42.jpg" alt="L2 p.42" loading="lazy"><ul><li>p.41：四種 normal；exit 會 call exit handlers 再 _exit；exit status 俾 parent。</li><li>p.42：abort → SIGABRT；signal；可能 core dump；user exit handlers 唔會 call。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li><code>_exit</code> 唔 flush stdio buffer；<code>exit</code> 會。</li></ul>
+</div>
+
+<div class="concept" id="c9">
+<h3>9. Background process 同 daemon</h3>
+<div class="one"><b>一句講完：</b>命令尾加 <code>&amp;</code> ⇒ shell 唔等佢完就出 prompt（background）；daemon 係通常永遠行（無限 loop）嘅 background process，例如 web server、ftp、mail daemon。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Shell：出 prompt → 讀指令 → fork child 去行 → 等 child；ctrl-c 終止 foreground。Background 唔收 ctrl-c（例如 <code>tail -f test.txt &amp;</code>）。</li>
+<li>Daemon 寫法（Demo Task 12）：fork → <b>parent exit</b> → child <code>umask(0)</code> → <code>setsid()</code>（新 session，甩開 terminal）→ <code>chdir</code> → close stdin／stdout／stderr → while(1) 每 3 秒寫 daemon_output.txt。</li>
+<li>要先改 <code>/etc/systemd/logind.conf</code> 設 <code>KillUserProcesses=no</code>，logout 先唔會殺咗佢。</li></ul></div>
+<details class="shot"><summary>Slide L2 p.43–45：background、daemon、Demo Task 12</summary><div><img src="img/L2-p43.jpg" alt="L2 p.43" loading="lazy"><img src="img/L2-p44.jpg" alt="L2 p.44" loading="lazy"><img src="img/L2-p45.jpg" alt="L2 p.45" loading="lazy"><ul>
+<li>p.43：shell 行為；&amp; = background，唔 wait；background 收唔到 ctrl-c。</li>
+<li>p.44：daemon = runs indefinitely；例子 pageout daemon、in.rlogind、web server、ftp、mail。</li>
+<li>p.45：code：fork；pid&gt;0 exit(EXIT_SUCCESS)；umask(0)；sid = setsid()；chdir(".")；close 三個 std fd；while(1){ fopen("daemon_output.txt","a") … fprintf … fclose; sleep(3); }。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Daemon 嘅 parent 係<b>即刻 exit</b>，留低 child（orphan 被 init 收養）繼續行。</li></ul>
+</div>
+
+<h2 id="demo">三、完整示範：2025 B.1（4 分）</h2>
+<details class="shot paper"><summary>原卷：2025 Part B, Question B.1（Page 4 of 45）</summary><div><img src="img/pp25-B1.jpg" alt="2025 B.1" loading="lazy"></div></details>
+<h4>題目逐句睇</h4>
+<ul class="read">
+<li>Line 5–6：<code>int v1 = 0;</code>（global）、<code>static int v2 = 0;</code>（static global）。Line 11–12：<code>int v3 = 0;</code>（local）、<code>static int v4 = 0;</code>（static local）。</li>
+<li>Line 14 <code>pid = fork();</code> → 兩個 process。Line 20–22：child（pid == 0）將 v1–v4 改做 1–4 然後 return。</li>
+<li>Line 23–29：parent 先 <code>wait(&amp;status)</code> 等 child 完，再印 v1–v4。</li>
+<li>B.1.1–B.1.4：line 25–28 印乜（各 0.5 分）。B.1.5：邊個（些）變數放喺 process data image 嘅 <b>stack</b>，要全對先有 2 分。</li></ul>
+<ol class="steps">
+<li>fork 嗰刻，child 攞到 parent 全部 memory 嘅<b>副本</b>（L2 p.21、fork man page：separate memory spaces）。</li>
+<li>Child 改嘅係自己嗰份 v1–v4；parent 嗰份仲係 0。</li>
+<li>Parent wait 完先印 ⇒ <code>v1=0</code>、<code>v2=0</code>、<code>v3=0</code>、<code>v4=0</code>（gcc 實測一樣）。</li>
+<li>Stack 只放普通 local variable ⇒ 只有 v3。v1、v2（global／static global）同 v4（static local）放 data 區（nm 顯示喺 bss）。</li></ol>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>fork = copy，唔 share ⇒ parent 全部 0；stack = 非 static 嘅 local ⇒ 只有 v3。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b><p>B.1.1 <code>v1=0</code> &nbsp; B.1.2 <code>v2=0</code> &nbsp; B.1.3 <code>v3=0</code> &nbsp; B.1.4 <code>v4=0</code></p><p>B.1.5 <b>v3</b> (it is stored in the stack of both the parent and the child process images).</p>
+<p>Reason: after fork() the child runs in a separate memory space with a copy of the parent's data; the child's assignments do not affect the parent. v3 is a non-static local variable, so it is on the stack; v1, v2 and v4 are global/static variables in the data (bss) segment.</p></div>
+<div class="mark"><b>評分重點</b>B.1.1–1.4 每格 0.5；格式照 printf（<code>v1=0</code>）。B.1.5 寫「v1, v3」或「v3, v4」都 0 分（全對先有分）。</div></div></details>
+
+<h2 id="past">四、Past paper + Quiz 全答</h2>
+<h3 id="p25">2025 B.2.2（3 分）execvp("pwd")</h3>
+<details class="shot paper"><summary>原卷：2025 B.2（Page 5 of 45）</summary><div><img src="img/pp25-B2B3.jpg" alt="2025 B.2" loading="lazy"></div></details>
+<ul class="read"><li>b2.c：<code>char *args[] = {"pwd", NULL}; execvp("pwd", args);</code> 之後 4 個 printf。</li><li>「compilation and linking … successful, and you are in the /home/cpslab/ directory」「suppose no exception happens」；user 打 <code>b2</code> + Enter。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>execvp 成功 ⇒ 變咗 pwd ⇒ 印目前目錄；後面 printf 冇晒。</div>
+<div class="full"><b>完整英文答案</b><p><code>/home/cpslab</code></p><p>execvp replaces the process image of b2 with the pwd program, which prints the current working directory. Since exec never returns on success, the printf statements after it are never executed.</p></div>
+<div class="mark"><b>評分重點</b>只寫 <code>/home/cpslab</code>；寫埋 v1=0… 就錯。<br>⚠️ 陷阱：題目寫 <code>b2</code> 冇 <code>./</code>。如果 PATH 冇 <code>.</code>，bash 會答 <code>b2: command not found</code>（我實測）。題目講明 suppose no exception，所以主答案寫 /home/cpslab；有時間可以加一句 note：「assuming the current directory is in PATH; otherwise bash reports b2: command not found」。</div></div></details>
+
+<h3 id="quiz">Canvas Quiz 1</h3>
+<p class="q">Quiz 1 Q7：program2.c fork，child <code>execvp("ls", args)</code>（args = {"ls","-l",NULL}），之後 line 21 印 "Success!"；PATH = <code>.:/usr</code>。結果？</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>execvp 只喺 <code>./ls</code>、<code>/usr/ls</code> 搵；ls 喺 /usr/bin ⇒ 搵唔到 ⇒ exec 失敗返 -1 ⇒ child 行落 line 21 印 Success!。答案：<b>呢個 PATH 下做唔到 ls -l</b>。</div>
+<p>實測（setenv PATH=.:/usr）：印 <code>execvp: No such file or directory</code> 同 <code>Success!</code>。其他選項錯因：exec 成功唔會返；exec 唔開新 process；args 最尾嘅 NULL 唔可以刪。</p></div></details>
+<p class="q">Quiz 1 Q2：<code>void main(int argc, char * const * argv)</code>，line 4 <code>argv = NULL;</code>、line 5 <code>argv[0] = NULL;</code>、line 6 <code>argv[0][0] = 'c';</code>，邊行 compile error？</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>由右向左讀：argv 係 pointer → 指住 <b>const pointer</b> → 指住 char ⇒ 只有 argv[0] 改唔到 ⇒ <b>Line 5</b>。</div>
+<p>gcc 實測：<code>error: assignment of read-only location '*argv'</code>（就係 line 5）。Line 4 改 argv 本身 OK；line 6 改 char OK（compile 過，行起嚟可能 crash）。</p></div></details>
+
+<h2 id="drill">五、Drill：fork 計數／輸出</h2>
+<p>全部 gcc 實測（verify/c2/d*.c）。</p>
+<div class="practice"><span class="src">Drill 1 · 預測輸出</span>
+<pre><code>int x = 5;
+if (fork() == 0) { x++; printf("child x=%d\n", x); }
+else { wait(NULL); x--; printf("parent x=%d\n", x); }</code></pre>
+<details class="ans"><summary>睇答案</summary><div><p><code>child x=6</code> 然後 <code>parent x=4</code>（wait 保證次序；各自一份 x）。</p></div></details></div>
+<div class="practice"><span class="src">Drill 2 · 幾多個 process</span><p>(a) <code>fork(); fork(); fork(); printf("x\n");</code> 印幾多行？(b) <code>fork() &amp;&amp; fork(); printf("p\n");</code> 呢？</p>
+<details class="ans"><summary>睇答案</summary><div><p>(a) 2³ = <b>8</b>。(b) <b>3</b>：第一個 fork 喺 child 返 0 ⇒ &amp;&amp; 短路唔再 fork；parent 返非 0 ⇒ 再 fork 一次。</p></div></details></div>
+<div class="practice"><span class="src">Drill 3 · chain／fan</span><p>Chain（<code>if (childpid = fork()) break;</code>，n = 4）同 fan（<code>if ((childpid = fork()) &lt;= 0) break;</code>）各有幾多個 process？每個 process 嘅 i？</p>
+<details class="ans"><summary>睇答案</summary><div><p>兩個都係 4 個 process。Chain：i = 1、2、3、4（P1 i=1 … 最尾 child i=4）。Fan：3 個 child i = 1、2、3，parent i = 4。</p></div></details></div>
+<div class="practice"><span class="src">Drill 4 · stdio buffer 陷阱</span><p><code>printf("A"); fork(); printf("B\n");</code> 印乜？</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>AB</code> 兩次。"A" 冇 \n，仲喺 stdio buffer，fork 連 buffer 一齊複製 ⇒ 兩邊都會 flush 出 A。</p></div></details></div>
+<div class="practice"><span class="src">Drill 5 · exec 之後</span><p><code>printf("start\n"); execlp("echo", "echo", "hi", NULL); printf("end\n");</code>（喺 terminal 行）</p>
+<details class="ans"><summary>睇答案</summary><div><p>Terminal：<code>start</code>、<code>hi</code>；<code>end</code> 唔會印。⚠️ 如果 stdout 接去 pipe／檔案（full buffering），"start" 仲喺 buffer 未 flush 就被 exec 覆蓋 ⇒ 只見 <code>hi</code>（我實測接 pipe 時就係咁）。</p></div></details></div>
+<div class="practice"><span class="src">Drill 6 · 改寫 exec</span><p>將 <code>execl("/usr/bin/ls", "ls", "-l", NULL)</code> 改成 execvp 版本。</p>
+<details class="ans"><summary>睇答案</summary><div><pre><code>char *argv[] = {"ls", "-l", NULL};
+execvp("ls", argv);     /* p：用 PATH 搵 ls；v：參數用 array */</code></pre></div></details></div>
+
+<h2 id="fill">六、填充</h2>
+<div class="practice fill"><span class="src">Fill 1 · fork／wait／exec 基本</span>
+<pre><code>fork() returns [[0]] in the child and the child's [[PID§pid]] in the parent; [[-1]] on failure.
+A child whose parent has not called wait() after it terminated is a [[zombie]].
+A child whose parent terminated first is an [[orphan]].
+exec never [[returns§return]] on success.
+exec letter meanings: l = [[list]], v = [[vector§array]], p = [[PATH]], e = [[environment§envp]]
+wait() returns -1 with errno [[ECHILD]] if there are no unwaited-for children.
+A daemon calls [[setsid§setsid()]] to start a new session after the parent exits.</code></pre>{{FILLBAR}}</div>
+<div class="practice fill"><span class="src">Fill 2 · 2025 B.1</span>
+<pre><code>Line 25 prints [[v1=0]]     Line 26 prints [[v2=0]]
+Line 27 prints [[v3=0]]     Line 28 prints [[v4=0]]
+Stored in the stack: [[v3]]</code></pre>{{FILLBAR}}</div>
+
+<h2 id="mcq">七、T/F + MC</h2>
+<p>解釋格式：答案 → 一句原因 → 逐個選項 ✓／✗ → 關鍵詞 → 易錯 → 變長題點答。</p>
+<h3>True／False（10 題）</h3>
+<div class="mcq" data-set="TF"><script type="application/json">{{INC:gen/p2_tf.json}}</script></div>
+<h3>Multiple choice（10 題）</h3>
+<div class="mcq" data-set="M"><script type="application/json">{{INC:gen/p2_mc.json}}</script></div>
+
+<h2 id="short">八、短答題</h2>
+<p class="q">S1. Explain what happens when a process calls fork(). How do the parent and child distinguish themselves?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>Trap 入 kernel → 開新 memory + kernel 結構 → 複製 image（改 PID、PPID）→ 入 Ready → 兩邊都由 fork 之後繼續；child 收 0，parent 收 child PID。</div>
+<div class="full"><b>完整英文答案</b><p>fork() traps into the kernel, which allocates a new chunk of memory and kernel data structure, copies the parent's process image and kernel data structure into the new process with needed modifications (e.g., PID, PPID), adds the new process to the set of ready processes, and returns control to both processes. Both continue at the instruction after fork() in separate memory spaces. fork() returns 0 to the child and the child's PID to the parent (or -1 on failure), so the program uses the return value to make the parent and child execute different code.</p></div>
+<div class="mark"><b>評分重點</b>4 個 kernel 步驟 + return 值 + separate memory。出處 L2 p.21、p.25。</div></div></details>
+
+<p class="q">S2. What is the difference between a zombie and an orphan process?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><p>A zombie is a child process that has terminated but whose parent has not yet called wait(); its process image is released but its kernel management information (e.g., task struct) remains. An orphan is a child process whose parent terminated first without waiting for it; it keeps running without its original parent, which is poor practice because the user may not know it is still running (e.g., stuck in an infinite loop after logout).</p></div>
+<div class="mark"><b>評分重點</b>兩個定義 + 點出「死嘅係邊個」。出處 L2 p.30、p.40。</div></div></details>
+
+<p class="q">S3. Describe the exec family and the meaning of l, v, p, e. Why is fork usually combined with exec?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><p>The exec family (execl, execlp, execle, execv, execvp, execvpe) overlays the calling process with a new executable and its arguments and starts its main(); on success it never returns, and the PID is unchanged. l: arguments are passed as a NULL-terminated list; v: arguments are passed as an array (vector); p: the file name is searched in the PATH environment variable; e: an array of environment variables is passed explicitly. Since fork() only copies the calling process, the traditional way to run a different program is fork-exec: the child calls exec to run the new program while the parent continues its own code (and usually calls wait()).</p></div>
+<div class="mark"><b>評分重點</b>overlay + never returns + 4 字母 + fork-exec。出處 L2 p.33、p.37。</div></div></details>
+
+<p class="q">S4. List the steps to create a daemon process.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><ol><li>fork(); the parent exits so the child runs in the background.</li><li>The child calls umask(0) to reset the file mode mask.</li><li>It calls setsid() to create a new session and detach from the controlling terminal.</li><li>It changes the working directory with chdir().</li><li>It closes STDIN_FILENO, STDOUT_FILENO and STDERR_FILENO.</li><li>It runs an infinite loop doing its routine task (e.g., appending to daemon_output.txt every 3 seconds).</li></ol></div>
+<div class="mark"><b>評分重點</b>順序 + setsid。出處 L2 p.45（Demo Task 12）。</div></div></details>
+
+<h2 id="faq">九、常見疑問</h2>
+<dl class="faq">
+<dt>Global 初始化做 0 嘅變數係 data 定 bss？</dt><dd>初始化為 0 或者冇初始化嘅 global／static 通常放 bss（data segment 嘅一部分）；初始化做非 0 放 data。考試寫「data segment（global/static area），not the stack」就夠。</dd>
+<dt>fork 係咪真係即刻複製晒 memory？</dt><dd>概念上係複製；Linux 實作用 copy-on-write（L2 p.14），寫嘅時候先真正複製。效果一樣：兩邊互不影響。</dd>
+<dt>wait(&amp;status) 同 waitpid 有咩分別？</dt><dd>wait 等任何一個 child；waitpid 可以指定 PID。Slides 只用 wait。</dd>
+<dt>點解 B.2.2 冇 <code>./</code>？</dt><dd>有可能係出題時已假設 PATH 包括目前目錄，或者係陷阱。題目話 suppose no exception happens，主答案寫 /home/cpslab，可以補一句 PATH 嘅 assumption。</dd>
+</dl>

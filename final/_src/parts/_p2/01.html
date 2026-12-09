@@ -1,0 +1,26 @@
+<h1>P2 · L2 Unix Processes（fork、wait、exec、zombie、daemon）</h1>
+<p class="sub">2025 B.1 + B.2.2 共 7 分 + Quiz 1 Q2／Q7 · 對應 L2_Unix Processes（Demo Task 1–12）、Lab3 · 程式全部用 gcc 實際跑過（verify/c2/）</p>
+<ul class="toc">
+<li><a href="#exam">一、點考</a></li><li><a href="#notes">二、筆記：由零講起（9 張卡）</a></li>
+<li><a href="#demo">三、完整示範：2025 B.1</a></li><li><a href="#past">四、Past paper + Quiz 全答</a></li>
+<li><a href="#drill">五、Drill：fork 計數／輸出</a></li><li><a href="#fill">六、填充</a></li>
+<li><a href="#mcq">七、T/F + MC</a></li><li><a href="#short">八、短答題</a></li><li><a href="#faq">九、常見疑問</a></li></ul>
+
+<h2 id="exam">一、點考</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>fork 之後 parent、child 各有一份 memory</b>：child 改變數，parent 睇唔到（2025 B.1：v1–v4 全部印 0）。</li>
+<li>變數放邊：<b>local（非 static）→ stack</b>；global、static（包括 function 入面嘅 static）→ data／bss（global/static data 區）。</li>
+<li><b>exec 成功就唔會返嚟</b>：execvp 之後嘅 printf 唔會行（2025 B.2.2 只印 pwd）。exec 失敗先會行落去（Quiz 1 Q7）。</li>
+<li>execvp 嘅 p = 用 PATH 搵程式；shell 打 <code>b2</code>（冇 <code>./</code>）都係靠 PATH。</li></ul></div>
+<div class="tw"><table class="stack"><tr><th>卷</th><th>題</th><th>考咩</th><th>分</th><th>位置</th></tr>
+<tr><td>2025</td><td>B.1.1–B.1.4</td><td>fork 後 child 改 v1–v4，parent wait 完印乜</td><td>2</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>B.1.5</td><td>邊啲變數喺 stack（v1–v4，全對先有分）</td><td>2</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>B.2.2</td><td>喺 /home/cpslab 打 b2：execvp("pwd") 嘅輸出</td><td>3</td><td><a href="#p25">四</a></td></tr>
+<tr><td>Quiz 1</td><td>Q7</td><td>fork + execvp("ls")，PATH=.:/usr</td><td>—</td><td><a href="#quiz">四</a></td></tr>
+<tr><td>Quiz 1</td><td>Q2</td><td><code>char * const * argv</code>：邊行 compile error</td><td>—</td><td><a href="#quiz">四</a></td></tr></table></div>
+<h3>答題步驟（讀 fork／exec 程式）</h3>
+<ol class="steps">
+<li>畫時間線：fork 嗰一刻開兩條線（parent、child），標返 fork 嘅 return 值（child 得 0，parent 得 child PID）。</li>
+<li>逐條線行：每條線有自己一份變數；改一邊唔影響另一邊（copy）。</li>
+<li>見到 <code>exec*</code>：成功 ⇒ 嗰條線之後嘅 code 全部消失，改行新程式；失敗（return -1）⇒ 繼續行落去。</li>
+<li>見到 <code>wait</code>：parent 停喺度等 child 完。輸出次序跟住 wait 決定。</li></ol>

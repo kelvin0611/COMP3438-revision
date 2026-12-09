@@ -1,0 +1,40 @@
+
+<h2 id="mcq">七、T/F + MC</h2>
+<p>解釋格式：答案 → 一句原因 → 逐個選項 ✓／✗ → 關鍵詞 → 易錯 → 變長題點答。</p>
+<h3>True／False（10 題）</h3>
+<div class="mcq" data-set="TF"><script type="application/json">{{INC:gen/p1_tf.json}}</script></div>
+<h3>Multiple choice（12 題）</h3>
+<div class="mcq" data-set="M"><script type="application/json">{{INC:gen/p1_mc.json}}</script></div>
+
+<h2 id="short">八、短答題</h2>
+<p class="q">S1. Describe the hardware handling of an interrupt (conventional IRQ).</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>每條 instruction 後檢查 IRQ → kernel mode → interrupt number → interrupt table（iptr + 8 × intNum）→ 存 PC 入 stack → 存 error code → PC = handler。</div>
+<div class="full"><b>完整英文答案</b><p>After each instruction, the CPU checks whether the IRQ pin voltage has been raised. If so: (1) it sets the system into kernel mode; (2) determines the interrupt number from the PIC or the instruction; (3) reads the corresponding interrupt table entry, whose address is computed from the base address in a special register (e.g., memloc = iptr + 8 * intNum); (4) saves the process state, particularly the program counter, to the stack; (5) saves the error code to the stack if it exists; (6) loads the program counter with the value stored in the interrupt table, so the CPU starts executing the interrupt routine. After the routine, the interrupted process is resumed.</p></div>
+<div class="mark"><b>評分重點</b>6 步次序 + 提到 resume。出處 L0 p.19。</div></div></details>
+
+<p class="q">S2. What is a system call? How is it typically implemented?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>Kernel 入口、包成 function、屬 OS API → trap → kernel routine → scheduling 返 user mode。</div>
+<div class="full"><b>完整英文答案</b><p>A system call is an entry point into the kernel, typically packaged as a function call as part of the OS API, through which user programs request kernel services (e.g., open, read, write, fork). Inside the function: (1) a software interrupt (trap) switches the CPU to kernel mode; (2) the kernel routine is executed; (3) the CPU switches back (via scheduling) to user mode and the user application resumes.</p></div>
+<div class="mark"><b>評分重點</b>定義 + 三步。出處 L1 p.9。</div></div></details>
+
+<p class="q">S3. Explain the Unix philosophy and give an example using a pipe.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>Modular、細工具一樣嘢、shell 組合（&gt; &gt;&gt; &lt; | ``）；<code>who | sort | lp</code>。</div>
+<div class="full"><b>完整英文答案</b><p>Unix follows a modular design: it provides a collection of simple tools, each with a limited, well-defined function, plus a file system and inter-process communication. The tools can be composed by the shell using redirection (&gt;, &gt;&gt;, &lt;), pipes (|) and command substitution (``) to accomplish complex tasks. For example, <code>who | sort | lp</code> passes the standard output of who as the standard input of sort and then lp, producing the same effect as one large program without new software development.</p></div>
+<div class="mark"><b>評分重點</b>Philosophy 3–4 點 + pipe 定義 + 例子。出處 L1 p.5、p.20。</div></div></details>
+
+<p class="q">S4. List four features of Unix and explain two of them.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><p>Features: portability, multiuser operation, multitask processing, hierarchical file system, powerful shell, pipes, networking, robustness. Portability: Unix is relatively hardware independent because device drivers and C interfaces encapsulate hardware specifics, making porting easy. Robustness: when an error occurs a Unix program does not abort; the system call returns an error value (negative int or NULL), the program checks it and can call perror() to print the reason to standard error.</p></div>
+<div class="mark"><b>評分重點</b>4 個名 + 2 個解釋。出處 L1 p.14–23。</div></div></details>
+
+<h2 id="faq">九、常見疑問</h2>
+<dl class="faq">
+<dt>B.3.1 要唔要加 -o？</dt><dd>題目話「find all C-style words」，加 <code>-o</code> 只印個字最貼題；唔加就印成行。卷尾 reference 冇列 -o，所以我主答案寫冇 -o 版本並註明加 -o 嘅寫法；兩個都喺 35 字元內。</dd>
+<dt>用 <code>-R</code> 定 <code>-r</code>？</dt><dd>兩個都遞迴；分別係 -R 會跟 symbolic link。Lab12 寫 -R，卷尾 man page 列 -r，兩個都得。</dd>
+<dt><code>\b</code> 同 <code>\&lt;</code> 有咩分別？</dt><dd><code>\&lt;</code> 只配字頭，<code>\b</code> 配字頭或字尾。放喺 pattern 開頭時效果一樣。</dd>
+<dt>可唔可以用 <code>$(…)</code> 代替反引號？</dt><dd>可以，效果一樣；但 B.3.3 有字元上限，反引號短 1 個字元。題目話 single line command starts with cat，兩個都符合。</dd>
+<dt>L0 Background 會唔會考長題？</dt><dd>過去卷只有 2018 Q3（polling vs interrupt）同 Quiz 1 MC。重點背 interrupt 6 步、OS 類型、system call 三步，足夠應付 MC／短答。</dd>
+</dl>

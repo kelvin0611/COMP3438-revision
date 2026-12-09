@@ -1,0 +1,37 @@
+
+<h2 id="mcq">七、T/F + MC</h2>
+<p>解釋格式：答案 → 一句原因 → 逐個選項 ✓／✗ → 關鍵詞 → 易錯 → 變長題點答。</p>
+<h3>True／False（10 題）</h3>
+<div class="mcq" data-set="TF"><script type="application/json">{{INC:gen/p3_tf.json}}</script></div>
+<h3>Multiple choice（10 題）</h3>
+<div class="mcq" data-set="M"><script type="application/json">{{INC:gen/p3_mc.json}}</script></div>
+
+<h2 id="short">八、短答題</h2>
+<p class="q">S1. Compare hard links and symbolic links.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>同一 i-node vs 新 i-node 記 path；同 FS vs 可跨 FS；搬／刪原檔唔斷 vs 會斷；平等 vs 原檔特別；通常唔准 hard link 目錄。</div>
+<div class="full"><b>完整英文答案</b><p>A hard link is a directory entry &lt;name, i-number&gt; that points to the same i-node as the original file (created by <code>ln old new</code>), while a symbolic link is a new file with its own i-node whose data stores the path of the target (created by <code>ln -s</code>). Hard links must be on the same file system; symbolic links can cross file systems. Hard-linked files stay linked even if one is moved, and the data is deleted only when all hard links are deleted (they are co-equal); a symbolic link breaks if the original is moved or deleted, and deleting the symbolic link does not delete the data. Symbolic links can point to any target, whereas most systems disallow hard links to directories to prevent cycles.</p></div>
+<div class="mark"><b>評分重點</b>i-node 分別 + 至少 3 點比較。出處 03 p.27–32。</div></div></details>
+
+<p class="q">S2. Explain how the shell implements <code>ls -l &gt; my.file</code> using file descriptors.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><p>The process opens my.file with open(), getting the lowest unused descriptor (e.g., 3), which points to a new system file table entry and the file's in-memory i-node. It then closes STDOUT_FILENO (1) and calls dup(fd), which copies descriptor 3 into the lowest unused entry, now 1. Thus fd 1 refers to my.file. It then calls exec (e.g., execvp("ls", …)); open descriptors remain open across exec, so everything ls writes to standard output goes into my.file. Redirection therefore modifies the process's file descriptor table entry to point to a different system file table entry.</p></div>
+<div class="mark"><b>評分重點</b>open → close(1) → dup → exec；fd 保持開。出處 03 p.55–61（Demo Task 8）。</div></div></details>
+
+<p class="q">S3. Describe the relationship among the file descriptor table, the system file table and the in-memory i-node table.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><p>Each process has a file descriptor table in its user area; a file descriptor is an index into this table. Each entry points to an entry in the kernel's system file table, which records whether the file is opened for read/write, permissions, locks and the current read/write offset. Each system file table entry points to an entry in the in-memory i-node table, which caches the i-node of the active file. Several SFT entries may point to the same i-node (the file opened several times).</p></div>
+<div class="mark"><b>評分重點</b>三層 + 每層記咩。出處 03 p.36。</div></div></details>
+
+<p class="q">S4. Where is the file name stored, and how does Unix find a file's i-node from its pathname?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><p>The file name is stored in the directory file that contains it, as a &lt;name, i-number&gt; pair (a link); the i-node does not contain the name. Name resolution starts from the root directory's i-node (or the current working directory for a relative path): the OS reads the directory's data block, looks up the next path component to obtain its i-number, reads that i-node, and repeats until the last component, whose i-number identifies the file. Active i-nodes are cached in memory for efficiency.</p></div>
+<div class="mark"><b>評分重點</b>名喺 directory + 逐節解析。出處 03 p.24、p.33。</div></div></details>
+
+<h2 id="faq">九、常見疑問</h2>
+<dl class="faq">
+<dt>Wang 卷都會考 i-node 計算嗎？</dt><dd>2023–2025 嘅可見部分冇；但 2023 Q2–4 同 2025 Part A 冇印，03 slides 仍然有教 p.34 計法，所以保持識計。</dd>
+<dt>Offset 係 0-based 定 1-based？</dt><dd>2018 卷講明 offset 0 = 第 1 個 byte，所以讀 offset … offset+count−1。Pointer 編號（pointer[1]）係 1-based。</dd>
+<dt>2017s1 Q1 要唔要列 block 7？</dt><dd>題目話「only data blocks that contain file data」，所以唔列 indirect block 7。</dd>
+<dt>fopen 同 open 用邊個？</dt><dd>open／read／write 係 system call（fd）；fopen／fprintf 係 C library（FILE *，有 buffer）。Driver 測試程式（P4）用 open／write。</dd>
+</dl>

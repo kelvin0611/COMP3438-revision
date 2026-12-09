@@ -1,0 +1,71 @@
+
+<h2 id="demo">三、完整示範：2025 B.1（4 分）</h2>
+<details class="shot paper"><summary>原卷：2025 Part B, Question B.1（Page 4 of 45）</summary><div><img src="img/pp25-B1.jpg" alt="2025 B.1" loading="lazy"></div></details>
+<h4>題目逐句睇</h4>
+<ul class="read">
+<li>Line 5–6：<code>int v1 = 0;</code>（global）、<code>static int v2 = 0;</code>（static global）。Line 11–12：<code>int v3 = 0;</code>（local）、<code>static int v4 = 0;</code>（static local）。</li>
+<li>Line 14 <code>pid = fork();</code> → 兩個 process。Line 20–22：child（pid == 0）將 v1–v4 改做 1–4 然後 return。</li>
+<li>Line 23–29：parent 先 <code>wait(&amp;status)</code> 等 child 完，再印 v1–v4。</li>
+<li>B.1.1–B.1.4：line 25–28 印乜（各 0.5 分）。B.1.5：邊個（些）變數放喺 process data image 嘅 <b>stack</b>，要全對先有 2 分。</li></ul>
+<ol class="steps">
+<li>fork 嗰刻，child 攞到 parent 全部 memory 嘅<b>副本</b>（L2 p.21、fork man page：separate memory spaces）。</li>
+<li>Child 改嘅係自己嗰份 v1–v4；parent 嗰份仲係 0。</li>
+<li>Parent wait 完先印 ⇒ <code>v1=0</code>、<code>v2=0</code>、<code>v3=0</code>、<code>v4=0</code>（gcc 實測一樣）。</li>
+<li>Stack 只放普通 local variable ⇒ 只有 v3。v1、v2（global／static global）同 v4（static local）放 data 區（nm 顯示喺 bss）。</li></ol>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>fork = copy，唔 share ⇒ parent 全部 0；stack = 非 static 嘅 local ⇒ 只有 v3。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b><p>B.1.1 <code>v1=0</code> &nbsp; B.1.2 <code>v2=0</code> &nbsp; B.1.3 <code>v3=0</code> &nbsp; B.1.4 <code>v4=0</code></p><p>B.1.5 <b>v3</b> (it is stored in the stack of both the parent and the child process images).</p>
+<p>Reason: after fork() the child runs in a separate memory space with a copy of the parent's data; the child's assignments do not affect the parent. v3 is a non-static local variable, so it is on the stack; v1, v2 and v4 are global/static variables in the data (bss) segment.</p></div>
+<div class="mark"><b>評分重點</b>B.1.1–1.4 每格 0.5；格式照 printf（<code>v1=0</code>）。B.1.5 寫「v1, v3」或「v3, v4」都 0 分（全對先有分）。</div></div></details>
+
+<h2 id="past">四、Past paper + Quiz 全答</h2>
+<h3 id="p25">2025 B.2.2（3 分）execvp("pwd")</h3>
+<details class="shot paper"><summary>原卷：2025 B.2（Page 5 of 45）</summary><div><img src="img/pp25-B2B3.jpg" alt="2025 B.2" loading="lazy"></div></details>
+<ul class="read"><li>b2.c：<code>char *args[] = {"pwd", NULL}; execvp("pwd", args);</code> 之後 4 個 printf。</li><li>「compilation and linking … successful, and you are in the /home/cpslab/ directory」「suppose no exception happens」；user 打 <code>b2</code> + Enter。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>execvp 成功 ⇒ 變咗 pwd ⇒ 印目前目錄；後面 printf 冇晒。</div>
+<div class="full"><b>完整英文答案</b><p><code>/home/cpslab</code></p><p>execvp replaces the process image of b2 with the pwd program, which prints the current working directory. Since exec never returns on success, the printf statements after it are never executed.</p></div>
+<div class="mark"><b>評分重點</b>只寫 <code>/home/cpslab</code>；寫埋 v1=0… 就錯。<br>⚠️ 陷阱：題目寫 <code>b2</code> 冇 <code>./</code>。如果 PATH 冇 <code>.</code>，bash 會答 <code>b2: command not found</code>（我實測）。題目講明 suppose no exception，所以主答案寫 /home/cpslab；有時間可以加一句 note：「assuming the current directory is in PATH; otherwise bash reports b2: command not found」。</div></div></details>
+
+<h3 id="quiz">Canvas Quiz 1</h3>
+<p class="q">Quiz 1 Q7：program2.c fork，child <code>execvp("ls", args)</code>（args = {"ls","-l",NULL}），之後 line 21 印 "Success!"；PATH = <code>.:/usr</code>。結果？</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>execvp 只喺 <code>./ls</code>、<code>/usr/ls</code> 搵；ls 喺 /usr/bin ⇒ 搵唔到 ⇒ exec 失敗返 -1 ⇒ child 行落 line 21 印 Success!。答案：<b>呢個 PATH 下做唔到 ls -l</b>。</div>
+<p>實測（setenv PATH=.:/usr）：印 <code>execvp: No such file or directory</code> 同 <code>Success!</code>。其他選項錯因：exec 成功唔會返；exec 唔開新 process；args 最尾嘅 NULL 唔可以刪。</p></div></details>
+<p class="q">Quiz 1 Q2：<code>void main(int argc, char * const * argv)</code>，line 4 <code>argv = NULL;</code>、line 5 <code>argv[0] = NULL;</code>、line 6 <code>argv[0][0] = 'c';</code>，邊行 compile error？</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>由右向左讀：argv 係 pointer → 指住 <b>const pointer</b> → 指住 char ⇒ 只有 argv[0] 改唔到 ⇒ <b>Line 5</b>。</div>
+<p>gcc 實測：<code>error: assignment of read-only location '*argv'</code>（就係 line 5）。Line 4 改 argv 本身 OK；line 6 改 char OK（compile 過，行起嚟可能 crash）。</p></div></details>
+
+<h2 id="drill">五、Drill：fork 計數／輸出</h2>
+<p>全部 gcc 實測（verify/c2/d*.c）。</p>
+<div class="practice"><span class="src">Drill 1 · 預測輸出</span>
+<pre><code>int x = 5;
+if (fork() == 0) { x++; printf("child x=%d\n", x); }
+else { wait(NULL); x--; printf("parent x=%d\n", x); }</code></pre>
+<details class="ans"><summary>睇答案</summary><div><p><code>child x=6</code> 然後 <code>parent x=4</code>（wait 保證次序；各自一份 x）。</p></div></details></div>
+<div class="practice"><span class="src">Drill 2 · 幾多個 process</span><p>(a) <code>fork(); fork(); fork(); printf("x\n");</code> 印幾多行？(b) <code>fork() &amp;&amp; fork(); printf("p\n");</code> 呢？</p>
+<details class="ans"><summary>睇答案</summary><div><p>(a) 2³ = <b>8</b>。(b) <b>3</b>：第一個 fork 喺 child 返 0 ⇒ &amp;&amp; 短路唔再 fork；parent 返非 0 ⇒ 再 fork 一次。</p></div></details></div>
+<div class="practice"><span class="src">Drill 3 · chain／fan</span><p>Chain（<code>if (childpid = fork()) break;</code>，n = 4）同 fan（<code>if ((childpid = fork()) &lt;= 0) break;</code>）各有幾多個 process？每個 process 嘅 i？</p>
+<details class="ans"><summary>睇答案</summary><div><p>兩個都係 4 個 process。Chain：i = 1、2、3、4（P1 i=1 … 最尾 child i=4）。Fan：3 個 child i = 1、2、3，parent i = 4。</p></div></details></div>
+<div class="practice"><span class="src">Drill 4 · stdio buffer 陷阱</span><p><code>printf("A"); fork(); printf("B\n");</code> 印乜？</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>AB</code> 兩次。"A" 冇 \n，仲喺 stdio buffer，fork 連 buffer 一齊複製 ⇒ 兩邊都會 flush 出 A。</p></div></details></div>
+<div class="practice"><span class="src">Drill 5 · exec 之後</span><p><code>printf("start\n"); execlp("echo", "echo", "hi", NULL); printf("end\n");</code>（喺 terminal 行）</p>
+<details class="ans"><summary>睇答案</summary><div><p>Terminal：<code>start</code>、<code>hi</code>；<code>end</code> 唔會印。⚠️ 如果 stdout 接去 pipe／檔案（full buffering），"start" 仲喺 buffer 未 flush 就被 exec 覆蓋 ⇒ 只見 <code>hi</code>（我實測接 pipe 時就係咁）。</p></div></details></div>
+<div class="practice"><span class="src">Drill 6 · 改寫 exec</span><p>將 <code>execl("/usr/bin/ls", "ls", "-l", NULL)</code> 改成 execvp 版本。</p>
+<details class="ans"><summary>睇答案</summary><div><pre><code>char *argv[] = {"ls", "-l", NULL};
+execvp("ls", argv);     /* p：用 PATH 搵 ls；v：參數用 array */</code></pre></div></details></div>
+
+<h2 id="fill">六、填充</h2>
+<div class="practice fill"><span class="src">Fill 1 · fork／wait／exec 基本</span>
+<pre><code>fork() returns [[0]] in the child and the child's [[PID§pid]] in the parent; [[-1]] on failure.
+A child whose parent has not called wait() after it terminated is a [[zombie]].
+A child whose parent terminated first is an [[orphan]].
+exec never [[returns§return]] on success.
+exec letter meanings: l = [[list]], v = [[vector§array]], p = [[PATH]], e = [[environment§envp]]
+wait() returns -1 with errno [[ECHILD]] if there are no unwaited-for children.
+A daemon calls [[setsid§setsid()]] to start a new session after the parent exits.</code></pre>{{FILLBAR}}</div>
+<div class="practice fill"><span class="src">Fill 2 · 2025 B.1</span>
+<pre><code>Line 25 prints [[v1=0]]     Line 26 prints [[v2=0]]
+Line 27 prints [[v3=0]]     Line 28 prints [[v4=0]]
+Stored in the stack: [[v3]]</code></pre>{{FILLBAR}}</div>

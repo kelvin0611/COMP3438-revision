@@ -1,0 +1,154 @@
+
+<h2 id="notes">二、筆記：由零講起</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>File = 裝資料或程式嘅容器；Unix 連 device 都當 file（network 除外），用同一套 open／read／write／close。</li>
+<li>每個 file 有一個 <b>i-node</b>（metadata + block pointers），用 <b>i-number</b> 做 index；名就寫喺 directory 入面。</li>
+<li>Program 用 <b>file descriptor</b>（system call）或 <b>FILE * file pointer</b>（C library，入面有 buffer + fd）存取檔案。</li></ul></div>
+
+<div class="concept" id="c1">
+<h3>1. File 種類；device 都係 file</h3>
+<div class="one"><b>一句講完：</b>Unix 有 regular file、directory、special file（block、character、FIFO）同 symbolic link、socket；device 放喺 /dev，用同 regular file 一樣嘅 system call 存取，由 device driver 處理。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Regular：bytes 嘅線性 array（data／program）。Directory：俾你用名（唔係物理位置）搵檔案。</li>
+<li>Block special：一舊舊傳（disk、CD-ROM）；character special：一串 byte 傳（keyboard、printer）；FIFO：IPC（pipe）。</li>
+<li>Unix 提供 uniform device interface（file descriptor）；其他 OS 可能每種 device 有自己嘅 system call。</li>
+<li>Regular vs directory：內容（data vs file info）、操作（可以做乜、邊個可以做）。</li></ul></div>
+<details class="shot"><summary>Slide 03 p.5–7：How to handle devices；file types；regular vs directory</summary><div><img src="img/L03-p05.jpg" alt="03 p.5" loading="lazy"><img src="img/L03-p06.jpg" alt="03 p.6" loading="lazy"><img src="img/L03-p07.jpg" alt="03 p.7" loading="lazy"><ul>
+<li>p.5：OS 提供 system call 控制 device，由 device driver 處理；Unix 將 disk file 同其他 device（network 除外）用同樣方式命名同存取。</li>
+<li>p.6：Regular、Special（block、character、FIFO，喺 /dev）、Directories。</li><li>p.7：Contents：data/program vs file info；Operations。</li></ul></div></details>
+<details class="shot"><summary>Slide 03 p.10：cp /etc/passwd /tmp/garbage vs /dev/tty</summary><div><img src="img/L03-p10.jpg" alt="03 p.10" loading="lazy"><ul><li>同一個 cp 指令：寫去 regular file 會建立檔案；寫去 /dev/tty（character device）就會直接喺 terminal 顯示 ⇒ device 當 file 用（Demo Task 1）。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Network device 係例外，唔係用 file 方式命名。</li></ul>
+</div>
+
+<div class="concept" id="c2">
+<h3>2. <code>ls -l</code>：第一個字元 = 類型，跟住 9 個 = 權限</h3>
+<div class="one"><b>一句講完：</b><code>-rwxr-xr--</code>：第 1 個字元係檔案類型，之後三組 rwx 分別係 user、group、others 嘅權限；目錄嘅 r／w／x 意思唔同。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>類型：<code>-</code> regular、<code>d</code> directory、<code>l</code> symbolic link、<code>p</code> named pipe、<code>b</code> block device、<code>c</code> character device、<code>s</code> socket。</li>
+<li>File：r 讀內容（cat）、w 改內容（vi）、x 執行。Directory：r 讀目錄內容（ls）、w 喺入面建立檔案（touch）、x 進入（cd）。</li></ul></div>
+<details class="shot"><summary>Slide 03 p.8–9：ls -l 類型同權限表</summary><div><img src="img/L03-p08.jpg" alt="03 p.8" loading="lazy"><img src="img/L03-p09.jpg" alt="03 p.9" loading="lazy"><ul><li>p.8：first character → file type 表。p.9：permission 表（on a file／on a directory）。</li></ul></div></details>
+<span class="lab eg">例子</span><p><code>crw-rw---- 1 root dialout 4, 64 … /dev/ttyS0</code>：c = character device，「4, 64」= major, minor number（P4 嘅 mknod 會用）。</p>
+<span class="lab trap">易錯</span><ul><li>Directory 冇 x 就 cd 唔入；冇 r 仍然可以 cd 入去但 ls 唔到。</li></ul>
+</div>
+
+<div class="concept" id="c3">
+<h3>3. 階層、absolute／relative path、current working directory</h3>
+<div class="one"><b>一句講完：</b>File system 係一棵樹（內部節點 = directory，葉 = file）；absolute path 由 <code>/</code> 起，relative path 由 cwd（<code>.</code>）起；<code>pwd</code>／<code>getcwd()</code> 攞 cwd。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>/dirA/My1.dat ≠ /dirA/dirB/My1.dat（同名唔同路徑）。cwd = dirB 時，<code>../My2.dat</code> = /dirA/My2.dat。</li><li>Login shell 嘅 cwd = home directory。<code>getcwd(buf, size)</code>：太長返 NULL + errno = ERANGE。</li></ul></div>
+<details class="shot"><summary>Slide 03 p.12、p.14：Hierarchical organization；getcwd</summary><div><img src="img/L03-p12.jpg" alt="03 p.12" loading="lazy"><img src="img/L03-p14.jpg" alt="03 p.14" loading="lazy"><ul><li>p.12：樹：/ → dirC（My3.dat）、dirA（dirB（My1.dat）、My1.dat、My2.dat）；root directory 圈出。</li><li>p.14：getcwd 用法 Demo Task 2。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Root 嘅 <code>..</code> 係自己（2017s1 Q2 有講）。</li></ul>
+</div>
+
+<div class="concept" id="c4">
+<h3>4. i-node：檔案嘅「身份證」同 block pointers</h3>
+<div class="one"><b>一句講完：</b>每個檔案有一個 i-node，記 size、owner UID／GID、權限、時間、link 數、block 數，同 direct／single／double／triple indirect pointers；i-node 放喺 disk 嗰個 file system 區域嘅前面，用 i-number 做 index。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Disk layout：Boot block │ Super block │ i-node₁ … i-nodeₖ │ data block₁ … data blockₙ。</li>
+<li><b>i-node 冇檔名</b>！檔名寫喺 directory file 入面（&lt;name, i-number&gt; = link）。</li>
+<li>i-node 係 hidden part，directory 係 visible structure。OS 會將 active file 嘅 i-node copy 喺 memory（in-memory i-node table）。</li></ul></div>
+<details class="shot"><summary>Slide 03 p.16：File representation（Inode structure 圖）</summary><div><img src="img/L03-p16.jpg" alt="03 p.16" loading="lazy"><ul><li>i-node 64 或 128 bytes：File information（size、owner UID／GID、relevant times、link and block counts、permissions）→ Direct pointers（例如 12 個）→ Single → Double → Triple indirect pointer。右邊箭咀：indirect pointer 指去「Pointers to next file blocks」。紅字問：Where is the file name stored?</li></ul></div></details>
+<details class="shot"><summary>Slide 03 p.24：i-node 放邊、點樣搵</summary><div><img src="img/L03-p24.jpg" alt="03 p.24" loading="lazy"><ul><li>i-node 喺每個 file system 區域嘅前面；i-number 係 i-node array 嘅 index；directory = 名 → i-number；檔名同 i-node 嘅對應存喺 directory file。</li></ul></div></details>
+<span class="lab pic">圖解：pointer 樹</span>
+<figure class="fig"><svg viewBox="0 0 430 210" role="img" aria-label="inode pointers" style="max-width:430px">
+<defs><marker id="p3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<rect x="8" y="10" width="120" height="190" rx="6" class="bx"/>
+<text x="68" y="30" text-anchor="middle" font-size="11">metadata（size、UID…）</text>
+<rect x="16" y="42" width="104" height="44" rx="4" class="fmap"/><text x="68" y="60" text-anchor="middle" font-size="11">direct × n</text><text x="68" y="76" text-anchor="middle" font-size="10" class="small">直接指 data block</text>
+<rect x="16" y="92" width="104" height="28" rx="4" class="fshuf"/><text x="68" y="111" text-anchor="middle" font-size="11">single indirect</text>
+<rect x="16" y="126" width="104" height="28" rx="4" class="facc"/><text x="68" y="145" text-anchor="middle" font-size="11">double indirect</text>
+<rect x="16" y="160" width="104" height="28" rx="4" class="fred"/><text x="68" y="179" text-anchor="middle" font-size="11">triple indirect</text>
+<line x1="120" y1="64" x2="300" y2="40" class="arr" marker-end="url(#p3a)"/><rect x="302" y="26" width="120" height="26" rx="4" class="bx"/><text x="362" y="44" text-anchor="middle" font-size="11">data block</text>
+<line x1="120" y1="106" x2="180" y2="106" class="arr" marker-end="url(#p3a)"/><rect x="182" y="92" width="90" height="28" rx="4" class="fshuf"/><text x="227" y="111" text-anchor="middle" font-size="10">p 個 pointer</text>
+<line x1="272" y1="106" x2="300" y2="84" class="arr" marker-end="url(#p3a)"/><rect x="302" y="70" width="120" height="26" rx="4" class="bx"/><text x="362" y="88" text-anchor="middle" font-size="11">p 個 data blocks</text>
+<text x="275" y="148" font-size="11">double：p × p blocks</text><text x="275" y="182" font-size="11">triple：p × p × p blocks</text>
+</svg><figcaption>p = block size ÷ pointer size（slide 例子：8KB ÷ 4B = 2048）</figcaption></figure>
+<span class="lab trap">易錯</span><ul><li>「i-node 入面有檔名」✗。</li></ul>
+</div>
+
+<div class="concept" id="c5">
+<h3>5. Directory file、hard link、symbolic link</h3>
+<div class="one"><b>一句講完：</b>Directory file 係一張 &lt;i-number, file name&gt; 表；hard link = 喺 directory 加多一行指去<b>同一個 i-node</b>；symbolic link = 開一個<b>新 i-node</b>，佢嘅 data block 只寫住原檔嘅 path。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>例子：. 123、.. 247、dirB 220、My1.dat 230。<code>ln My1.dat My2.dat</code> ⇒ 加「230 My2.dat」。<code>ln -s My1.dat My1SymLink.dat</code> ⇒ 加「250 My1SymLink.dat」，i-node 250 嘅 data block（1923）寫住 <code>./My1.dat</code>。</li>
+<li>Hard link：要同一個 file system；搬檔案唔會斷；所有 hard link 平等（全部刪晒先真係刪 data）；通常唔准 hard link directory（防止 cycle）。</li>
+<li>Symbolic link：可以跨 file system；原檔搬走／刪走就斷；刪 symlink 唔影響 data；可以指去任何嘢。</li></ul></div>
+<details class="shot"><summary>Slide 03 p.26、p.28：directory file 例子；hard link</summary><div><img src="img/L03-p26.jpg" alt="03 p.26" loading="lazy"><img src="img/L03-p28.jpg" alt="03 p.28" loading="lazy"><ul><li>p.26：表 i-number／File name；下面 disk：Boot、Super、i-node₁…i-node₂₃₀…、data blocks。p.28：<code>ln My1.dat My2.dat</code>，兩行都係 230（紅圈）。</li></ul></div></details>
+<details class="shot"><summary>Slide 03 p.31–32：symbolic link；hard vs symbolic</summary><div><img src="img/L03-p31.jpg" alt="03 p.31" loading="lazy"><img src="img/L03-p32.jpg" alt="03 p.32" loading="lazy"><ul><li>p.31：<code>ln -s My1.dat My1SymLink.dat</code>：新 i-number 250，data block 1923 寫住 ./My1.dat。p.32：五點比較（見上面一分鐘重點）。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Quiz 1 Q6：mv 原檔走之後，hard link 仲讀到（同一 i-node），symlink 讀唔到（佢搵個名）。</li><li><code>echo … &gt; ../log1.txt</code> 用 &gt; 會清空同一個 i-node 再寫，所以 hard link 都見到新內容。</li></ul>
+</div>
+
+<div class="concept" id="c6">
+<h3>6. Name resolution：由 path 搵 i-node（2017s1 Q2）</h3>
+<div class="one"><b>一句講完：</b>由 root 嘅 i-node 開始 → 讀佢嘅 data block（directory）→ 搵下一節名嘅 i-number → 讀嗰個 i-node → 讀佢嘅 data block → … 直到最後一節。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>Name resolution = pathname → i-node number。OS 會 cache active file 嘅 i-node 喺 memory。</li><li>每個 directory data block 一定有 <code>.</code>（自己）同 <code>..</code>（parent；root 嘅 .. 係自己）。</li></ul></div>
+<details class="shot"><summary>Slide 03 p.33：Name resolution</summary><div><img src="img/L03-p33.jpg" alt="03 p.33" loading="lazy"><ul><li>Program 用 path 引用檔案時，OS traverse file system tree 搵名同 i-number；有 i-number 就讀 i-node 攞其他資料；directories 係 disk 上嘅 file，好多方面同 regular file 一樣處理。</li></ul></div></details>
+<span class="lab pic">圖解：/dir5/dir8/dir12/rfile3</span>
+<div class="mflow"><div class="mfcol"><div class="fb">inode 0 (/)</div><div class="fb hl2">block 0：dir5 → 5</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb">inode 5</div><div class="fb hl2">block 5：dir8 → 8</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb">inode 8</div><div class="fb hl2">block 8：dir12 → 12</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb">inode 12</div><div class="fb hl2">block 12：rfile3 → 15</div><div class="fb ac2">inode 15</div></div></div>
+<span class="lab trap">易錯</span><ul><li>次序係 inode → block → inode → block…，最後停喺 rfile3 嘅 <b>inode</b>（唔使讀佢嘅 data）。</li></ul>
+</div>
+
+<div class="concept" id="c7">
+<h3>7. 一個 i-node 最大可以代表幾大嘅檔案</h3>
+<div class="one"><b>一句講完：</b>最大 size = B ×（n_direct + n_single·p + n_double·p² + n_triple·p³），p = B ÷ pointer size。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Slide 例子：B = 8KB、pointer 4B ⇒ p = 2048。12 direct = 96KB；single = 2048 × 8KB = 16MB；double = 2048 × 16MB = 32GB；triple = 64TB ⇒ 共 64TB + 32GB + 16MB + 96KB（程式核對）。</li>
+<li>2017 Q1 變數版：pointer A0 bytes、block A0 KB ⇒ p = A0·1024 ÷ A0 = 1024 = 1K ⇒ 最大 = B0·A0 KB + C0·A0 MB + D0·A0 GB + E0·A0 TB。</li></ul></div>
+<div class="fx">$$\text{Max} = B\,(n_1 + n_2\,p + n_3\,p^2 + n_4\,p^3)$$</div><div class="fx">$$p = B \div \text{pointer size}$$</div><p>n₁ direct、n₂ single、n₃ double、n₄ triple 嘅數目。</p>
+<details class="shot"><summary>Slide 03 p.34：How large a file can be?*</summary><div><img src="img/L03-p34.jpg" alt="03 p.34" loading="lazy"><ul><li>12 × 8KB = 96KB；8KB/4B = 2K = 2048 pointers ⇒ 16MB；double 32GB；triple 64TB。（標題有 *，代表延伸內容；舊卷就係考呢種計法。）</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>1K = 1024；KB × 1K = MB。唔好用 1000。</li><li>p 要用 <b>bytes</b> 計：4KB = 4096 bytes ÷ 4 = 1024。</li></ul>
+</div>
+
+<div class="concept" id="c8">
+<h3>8. File descriptor：fd table → system file table → i-node table</h3>
+<div class="one"><b>一句講完：</b>每個 process 有 fd table（0 stdin、1 stdout、2 stderr）；fd 指去 kernel 嘅 system file table（SFT）entry（記讀寫模式、offset、lock…），SFT entry 再指去 in-memory i-node table。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>新開嘅檔案攞<b>最細未用</b>嘅 fd（通常 3）。</li>
+<li>三步：open → read／write → close。<code>open(path, flags[, mode])</code>：flags 一定有 O_RDONLY／O_WRONLY／O_RDWR 之一，可以 | 埋 O_CREAT（要 mode 例如 0644）、O_TRUNC、O_APPEND；失敗 -1。</li>
+<li><code>read(fd, buf, count)</code>／<code>write(fd, buf, count)</code> 返實際 bytes 或 -1；<code>close</code> 返 0／-1；<code>fsync(fd)</code> 寫落 disk。</li>
+<li>幾個 SFT entry 可以指去同一個實體檔案。</li></ul></div>
+<details class="shot"><summary>Slide 03 p.35–37：fd vs file pointer；三張表；標準 fd</summary><div><img src="img/L03-p36.jpg" alt="03 p.36" loading="lazy"><img src="img/L03-p37.jpg" alt="03 p.37" loading="lazy"><ul><li>p.36：圖：File Descriptor Table（user program area）→ System File Table → In-Memory Inode Table（kernel area）；myfd = 3。SFT entry 記 read/write、permission、lock、offset。</li><li>p.37：STDIN_FILENO 0、STDOUT_FILENO 1、STDERR_FILENO 2；新檔案用 lowest available fd；open → read/write → close。</li></ul></div></details>
+<details class="shot"><summary>Slide 03 p.38–40：open、read、write</summary><div><img src="img/L03-p38.jpg" alt="03 p.38" loading="lazy"><img src="img/L03-p39.jpg" alt="03 p.39" loading="lazy"><img src="img/L03-p40.jpg" alt="03 p.40" loading="lazy"><ul><li>p.38：flags 同 O_CREAT 要 mode。p.39：<code>read(fd, buffer, 4*sizeof(char))</code>。p.40：<code>open("someFile", O_WRONLY|O_CREAT|O_TRUNC, 0644)</code> + write + fsync。</li></ul></div></details>
+<span class="lab pic">圖解：2017 Q3（ls &gt; my_temp 之後）</span>
+<figure class="fig"><svg viewBox="0 0 430 190" role="img" aria-label="fd sft inode tables" style="max-width:430px">
+<defs><marker id="p3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<text x="50" y="16" text-anchor="middle" font-size="12" font-weight="700">fd table (ls)</text><text x="210" y="16" text-anchor="middle" font-size="12" font-weight="700">System File Table</text><text x="365" y="16" text-anchor="middle" font-size="12" font-weight="700">i-node table</text>
+<g font-size="12"><rect x="10" y="26" width="80" height="30" class="bx"/><text x="20" y="46">[0]</text>
+<rect x="10" y="56" width="80" height="30" class="facc"/><text x="20" y="76">[1]</text>
+<rect x="10" y="86" width="80" height="30" class="bx"/><text x="20" y="106">[2]</text>
+<rect x="150" y="26" width="120" height="40" class="bx"/><text x="210" y="44" text-anchor="middle">tty（read/write）</text><text x="210" y="59" text-anchor="middle" font-size="10" class="small">仍然俾 [0]、[2] 用</text>
+<rect x="150" y="90" width="120" height="44" class="facc"/><text x="210" y="108" text-anchor="middle">my_temp</text><text x="210" y="124" text-anchor="middle" font-size="10">write only, offset 0</text>
+<rect x="310" y="26" width="110" height="34" class="bx"/><text x="365" y="47" text-anchor="middle">tty i-node</text>
+<rect x="310" y="96" width="110" height="34" class="facc"/><text x="365" y="117" text-anchor="middle">my_temp i-node</text></g>
+<line x1="90" y1="41" x2="148" y2="41" class="arr" marker-end="url(#p3b)"/><line x1="90" y1="101" x2="148" y2="56" class="arr" marker-end="url(#p3b)"/>
+<line x1="90" y1="71" x2="148" y2="108" class="arr" marker-end="url(#p3b)"/>
+<line x1="270" y1="45" x2="308" y2="43" class="arr" marker-end="url(#p3b)"/><line x1="270" y1="112" x2="308" y2="113" class="arr" marker-end="url(#p3b)"/>
+<text x="215" y="170" text-anchor="middle" font-size="11" class="small">橙 = 新增：fd 1 改指新 SFT entry（my_temp），再指去 my_temp 嘅 i-node</text>
+</svg></figure>
+<span class="lab trap">易錯</span><ul><li>Redirection 改嘅係 <b>fd table 嗰格</b>，唔係 SFT 本身。</li><li>O_CREAT 唔俾 mode ⇒ 權限亂嚟。</li></ul>
+</div>
+
+<div class="concept" id="c9">
+<h3>9. File pointer（FILE *）、fopen、printf／scanf</h3>
+<div class="one"><b>一句講完：</b>FILE * 指去 user area 嘅 FILE structure（入面有 buffer 同一個 fd）⇒「handle 嘅 handle」；用 fopen、fprintf、fscanf、fflush、fclose 等 C library function。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>stdin、stdout、stderr（stdio.h）對應 fd 0、1、2（unistd.h 嘅 STDIN_FILENO…）。</li>
+<li>fopen mode：r、r+（讀寫）、w（覆寫／建立）、w+、a（append）、a+；失敗返 NULL。</li>
+<li>printf：%d %i %u %o %x %X %c %s %f %e %g %%；例 <code>printf("Hexadecimal form of %d is %x\n", 59, 59)</code> → 3b（slide 寫 3B，%x 實際係細楷）。</li>
+<li>scanf 要傳 address（&amp;）；格式前加空格 <code>" %c"</code> 會略過空白同 \n；fprintf／sprintf、fscanf／sscanf 係檔案／字串版本。</li></ul></div>
+<details class="shot"><summary>Slide 03 p.42–43、p.45：file pointer；FILE 結構；fopen mode</summary><div><img src="img/L03-p42.jpg" alt="03 p.42" loading="lazy"><img src="img/L03-p43.jpg" alt="03 p.43" loading="lazy"><img src="img/L03-p45.jpg" alt="03 p.45" loading="lazy"><ul><li>p.42：FILE structure 有 buffer + fd；<code>fopen("/home/ann/my.dat","w")</code> + fprintf。p.43：myfp → File Structure（buffer "This is a test"、fd 3）→ fd table → SFT。p.45：6 個 mode。</li></ul></div></details>
+<details class="shot"><summary>Slide 03 p.48、p.50、p.53：printf 格式；scanf 空格；families</summary><div><img src="img/L03-p48.jpg" alt="03 p.48" loading="lazy"><img src="img/L03-p50.jpg" alt="03 p.50" loading="lazy"><img src="img/L03-p53.jpg" alt="03 p.53" loading="lazy"><ul><li>p.48：escape 列表。p.50：leading white space 叫 scanf 略過空白（包括 newline）；其他方法：getchar、%*c，最好用 fgets。p.53：fprintf／sprintf、fscanf／sscanf。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>2024 Q1(a)：<code>scanf(" %c", cmd);</code> 漏咗 <code>&amp;</code> ⇒ bug（P4）。</li><li>printf 寫入 buffer，未 flush 就 fork／exec 會重複或者消失（P2 drill）。</li></ul>
+</div>
+
+<div class="concept" id="c10">
+<h3>10. I/O redirection 用 dup() 實現；parent／child 用 pipe 通訊</h3>
+<div class="one"><b>一句講完：</b><code>dup(oldfd)</code> 將 oldfd 複製去最細嘅空 fd；先 <code>close(1)</code> 再 <code>dup(fd)</code> ⇒ fd 1 變咗指去檔案，之後 exec ls 嘅輸出就寫入檔案。<code>pipe(fd)</code> 開一條管：fd[1] 寫、fd[0] 讀，fork 之後兩邊各關一頭。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Demo Task 8（實測）：fd = open(...) = 3；fd2 = dup(fd) = 4；close(1)；dup(fd) = 1；execvp ls -l ⇒ 輸出入咗 my.file。</li>
+<li>Demo Task 9：parent close(fd[0])、write(fd[1], "hello world")；child close(fd[1])、read(fd[0])、printf。</li>
+<li>雙向（2018 Q2）：要<b>兩條</b> pipe（parent→child、child→parent）。</li></ul></div>
+<details class="shot"><summary>Slide 03 p.55：I/O redirection（cat test &gt; my.file）</summary><div><img src="img/L03-p55.jpg" alt="03 p.55" loading="lazy"><ul><li>Process 用 fd → fd table → SFT；redirection = 改 fd table entry 指去另一個 SFT entry；<code>cat test &gt; my.file</code> ⇒ fd 1 指去 my.file。</li></ul></div></details>
+<details class="shot"><summary>Slide 03 p.61：dup() 實現 redirection（Demo Task 8）</summary><div><img src="img/L03-p61.jpg" alt="03 p.61" loading="lazy"><ul><li>右邊三張表：fd 3（fd）、4（fd2）、1 最後都指去 my.file 嗰個 SFT entry；code 註解逐行解釋。</li></ul></div></details>
+<details class="shot"><summary>Slide 03 p.63：pipe 通訊（Demo Task 9）</summary><div><img src="img/L03-p63.jpg" alt="03 p.63" loading="lazy"><ul><li>pipe(fd)；fork；child 關 fd[1] 讀 fd[0]；parent 關 fd[0] 寫 fd[1]（strlen+1 連 '\0'）；兩邊用完 close。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>fd[0] = read、fd[1] = write（記：0 = stdin 讀、1 = stdout 寫）。</li><li>一條 pipe 只係單向；雙向要兩條。</li></ul>
+</div>

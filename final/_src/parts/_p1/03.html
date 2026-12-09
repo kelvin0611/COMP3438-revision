@@ -1,0 +1,96 @@
+
+<div class="concept" id="c8">
+<h3>8. Shell 組合符號：&gt; &gt;&gt; &lt; | `…` &amp;</h3>
+<div class="one"><b>一句講完：</b><code>&gt;</code> 將 stdout 寫入檔案（清空），<code>&gt;&gt;</code> 加喺尾，<code>&lt;</code> 由檔案做 stdin，<code>|</code> 將前一個 stdout 接去後一個 stdin，<code>`cmd`</code> 先行 cmd 再將佢嘅輸出<b>貼落去做參數</b>，<code>&amp;</code> 喺 background 行。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Demo Task 4：<code>who &gt; log.txt</code>、<code>who &gt;&gt; log.txt</code>。Task 5：<code>wc -l &lt; log.txt</code>、<code>wc -l &lt; log.txt &gt; log2.txt</code>、<code>ls -l | wc -l &gt; log3.txt</code>。</li>
+<li><b>Pipe 傳內容，反引號傳參數</b>：<code>cat `find . -name "*.c"`</code> = cat 每個檔案嘅內容；<code>find … | cat</code> 只係印返檔案名。</li>
+<li><code>$(cmd)</code> 同 <code>`cmd`</code> 一樣，但多 1 個字元。</li></ul></div>
+<details class="shot"><summary>Slide L1 Demo p.2–3：Task 1–13</summary><div><img src="img/L1D-p02.jpg" alt="L1 Demo p.2" loading="lazy"><img src="img/L1D-p03.jpg" alt="L1 Demo p.3" loading="lazy"><ul>
+<li>p.2：Task 2 基本指令（ls、cd、pwd、which、touch、chmod、cp、mv、rm、mkdir、who、gcc、cat、less、man、wc…）；Task 4 output redirection；Task 5 input redirection + pipe；Task 6 寫、compile、執行 C。</li>
+<li>p.3：Task 10 shell script（$1、$2、test -f、wc -l、echo、printf、if/then/else/fi、for ((…))、while）；Task 11 用 find 列 regular files；Task 12 用 `` 印 Task 11 檔案嘅行數；Task 13 grep 搵有 printf 嘅 .c 檔，<code>grep -C</code> 印前後 2 行。</li></ul></div></details>
+<span class="lab pic">圖解：pipe vs 反引號</span>
+<figure class="fig"><svg viewBox="0 0 430 170" role="img" aria-label="pipe vs backquote" style="max-width:430px">
+<defs><marker id="p1m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<text x="8" y="18" font-size="13" font-weight="700">find . -name "*.c" | cat</text>
+<rect x="8" y="28" width="120" height="34" rx="6" class="fmap"/><text x="68" y="50" text-anchor="middle" font-size="12">find 輸出檔名</text>
+<line x1="128" y1="45" x2="200" y2="45" class="arr" marker-end="url(#p1m)"/><text x="164" y="38" text-anchor="middle" font-size="11">stdin</text>
+<rect x="202" y="28" width="220" height="34" rx="6" class="bx"/><text x="312" y="50" text-anchor="middle" font-size="12">cat 印返「./a.c ./b.c」（檔名）</text>
+<text x="8" y="100" font-size="13" font-weight="700">cat `find . -name "*.c"`</text>
+<rect x="8" y="110" width="120" height="34" rx="6" class="fmap"/><text x="68" y="132" text-anchor="middle" font-size="12">先行 find</text>
+<line x1="128" y1="127" x2="200" y2="127" class="arr" marker-end="url(#p1m)"/><text x="164" y="120" text-anchor="middle" font-size="11">變參數</text>
+<rect x="202" y="110" width="220" height="34" rx="6" class="facc"/><text x="312" y="132" text-anchor="middle" font-size="12">cat ./a.c ./b.c → 印內容</text>
+<text x="215" y="164" text-anchor="middle" font-size="11" class="small">2025 B.3.3 要「印內容」⇒ 一定係反引號</text>
+</svg></figure>
+<span class="lab trap">易錯</span><ul><li><code>&gt;</code> 會<b>清空</b>原檔；要加尾用 <code>&gt;&gt;</code>。</li><li>Quiz 1 Q5：<code>grep 'printf' `find . -name '*.c'`</code> 先啱；<code>find … | grep printf</code> 只會喺「檔名」入面搵 printf。</li></ul>
+</div>
+
+<div class="concept" id="c9">
+<h3>9. gcc：compile + link（2025 B.2.1）</h3>
+<div class="one"><b>一句講完：</b><code>gcc b2.c -o b2</code>：compile 同 link <code>b2.c</code>，輸出 executable <code>b2</code> 喺目前目錄（14 字元）。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>唔加 <code>-o</code> 會出 <code>a.out</code>。<code>-o</code> 同 source 次序可以調轉：<code>gcc -o b2 b2.c</code> 一樣 14 字元。</li><li>執行要 <code>./b2</code>（目前目錄通常唔喺 PATH）。</li><li>Kernel module（driver）唔係用 gcc 直接，係 <code>make</code>（P4）。</li></ul></div>
+<span class="lab eg">例子</span><pre><code>/home/cpslab$ gcc b2.c -o b2
+/home/cpslab$ ./b2
+/home/cpslab</code></pre>
+<span class="lab trap">易錯</span><ul><li>寫 <code>gcc -c b2.c</code> 只 compile 唔 link（出 b2.o），唔啱題目「compile and link」。</li></ul>
+</div>
+
+<div class="concept" id="c10">
+<h3>10. find：搵檔案（2025 B.3.2，Demo Task 11）</h3>
+<div class="one"><b>一句講完：</b><code>find 起點 條件…</code> 由起點遞迴行晒目錄樹，印出符合條件嘅 path；<code>-type f</code> = regular file，<code>-name "*.c"</code> = 名配 shell pattern。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>起點唔寫就預設 <code>.</code>，但寫埋最清楚：<code>find . -type f -name "*.c"</code>（26 字元）。</li><li><code>-type</code>：f regular、d directory、l symbolic link、c／b character／block special、p FIFO、s socket。</li><li>Pattern 要用引號包住，唔係 shell 會喺目前目錄先展開 <code>*.c</code>。</li></ul></div>
+<details class="shot paper"><summary>2025 卷尾 reference：man find（p.21–22 of 45）</summary><div><img src="img/pp25-man-find.jpg" alt="man find -name -type" loading="lazy"><ul><li>-name pattern：base of file name 配 shell pattern（<code>*</code>、<code>?</code>、<code>[]</code>）；記得用 quotes 防 shell 展開。</li><li>-type c：b、c、d、p、f、l、s、D。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>漏 <code>-type f</code>：一個叫 <code>d.c</code> 嘅<b>目錄</b>都會被搵到（我實測過）。</li><li>寫 <code>-name *.c</code>（冇引號）：目前目錄有 .c 檔時會出錯。</li></ul>
+</div>
+
+<div class="concept" id="c11">
+<h3>11. grep + extended regular expression（2025 B.3.1、Lab12、Demo Task 13）</h3>
+<div class="one"><b>一句講完：</b><code>grep -r -E "pattern" .</code>：遞迴（-r）搵目前目錄所有檔案，用 ERE（-E）pattern，印出符合嘅行（-o 就只印符合部分）。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Lab12 指定格式：<code>grep -R -E -e "…" .</code>（-R／-r 遞迴、-E ERE、-e 跟住 pattern）。可以合併成 <code>-rE</code>。</li>
+<li>ERE 元素（卷尾 man page 有）：<code>[a-z]</code> bracket、<code>[[:alnum:]]</code>、<code>*</code> 0 次或以上、<code>+</code> 1 次或以上、<code>?</code>、<code>{n,m}</code>、<code>|</code> alternation、<code>( )</code>、<code>^</code> 行頭、<code>$</code> 行尾、<code>\&lt;</code> <code>\&gt;</code> <code>\b</code> word 邊界、<code>\w</code> = <code>[_[:alnum:]]</code>。</li>
+<li>C identifier：<code>[a-zA-Z_][a-zA-Z0-9_]*</code>；以 v 開頭：<code>\bv[a-zA-Z0-9_]*</code>（\b 確保 v 係個字嘅開頭，<code>dev_v</code> 唔會中）。</li>
+<li><code>-C NUM</code>／<code>-A</code>／<code>-B</code>：印前後 context 行（Demo Task 13 用 <code>-C 2</code>）。</li></ul></div>
+<details class="shot"><summary>Misc 3 p.28：In-class Demo grep with extended regular expressions</summary><div><img src="img/M3-p28.jpg" alt="Misc 3 p.28" loading="lazy"><ul><li>Lecture 現場 demo（只得標題）；內容即 Lab12 第 1 點：<code>grep –R –E –e "…" .</code>。</li></ul></div></details>
+<details class="shot paper"><summary>2025 卷尾 reference：man grep（p.27、28、30 of 45）</summary><div><img src="img/pp25-man-grep1.jpg" alt="man grep synopsis -E -e" loading="lazy"><img src="img/pp25-man-grep2.jpg" alt="man grep -r regex" loading="lazy"><img src="img/pp25-man-grep3.jpg" alt="man grep anchors repetition" loading="lazy"><ul>
+<li>p.27：SYNOPSIS <code>grep [OPTION...] PATTERNS [FILE...]</code>；冇 FILE + recursive ⇒ 搵 working directory；<code>-E</code> ERE；<code>-e PATTERNS</code>。</li>
+<li>p.28：<code>-A／-B／-C NUM</code> context；<code>--include=GLOB</code>；<code>-r, --recursive</code>；REGULAR EXPRESSIONS 開始。</li>
+<li>p.30：<code>^</code>、<code>$</code>；<code>\&lt; \&gt;</code> 字頭字尾、<code>\b</code> 字邊界、<code>\w</code>；Repetition <code>? * + {n} {n,} {,m} {n,m}</code>；Alternation <code>|</code>；Precedence：repetition ≻ concatenation ≻ alternation（同 P5 RE 一樣）。</li></ul></div></details>
+<span class="lab eg">實測（container 跑過）</span>
+<pre><code>$ grep -rE "\bv[a-zA-Z0-9_]*" .
+./a.c:int v1 = 0; static int value_2;
+./a.c:int main(){int dev_v=1; void *vp; return v1+value_2;}
+./sub/deep/b.c:int vx; /* video */
+$ grep -rEo "\bv[a-zA-Z0-9_]*" .      # 加 -o 只印個字
+./a.c:v1
+./a.c:value_2
+./a.c:void   …</code></pre>
+<span class="lab trap">易錯</span><ul><li>冇 <code>\b</code>（或 <code>-w</code>）：<code>dev_v</code> 入面嘅 <code>v</code> 都會中。</li><li>冇 <code>-E</code>：BRE 入面 <code>+</code>、<code>|</code>、<code>( )</code> 冇特別意思。</li><li>冇 <code>-r</code>：只搵你列出嘅檔案，唔會落子目錄。</li></ul>
+</div>
+
+<div class="concept" id="c12">
+<h3>12. sort、wc、shell script、Unix coding style</h3>
+<div class="one"><b>一句講完：</b><code>sort</code> 排序（<code>-u</code> 順便刪重複、<code>-d</code> dictionary order），<code>wc -l</code> 數行；shell script 用 <code>$1 $2</code>、<code>test -f</code>、<code>if … fi</code>、<code>for ((…))</code>；kernel coding style：8 格 tab、≤3 層縮排、80 欄、<code>*</code> 貼變數名。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><code>sort -u</code> = <code>sort | uniq</code>（2025 B.3.4 用 -u 最短）。Man page：<code>-d</code> dictionary order、<code>-u</code> unique、<code>-c</code> check。</li>
+<li>Shell script（Demo Task 10）：<code>if test -f $1; then … else … fi</code>；<code>for ((i = 0; i &lt; $2; i = i + 1)); do printf "*"; done</code>。</li>
+<li>Coding style（Misc 3）：switch 嘅 case 同 switch 對齊；每行最多一條 instruction；function 嘅 <code>{</code> 另起一行，其他 block 同行；if／for／while 後加空格，sizeof 後唔加；action 名嘅 function return error code（-Exxx／0），predicate 返 boolean；唔好自創 macro。</li></ul></div>
+<details class="shot paper"><summary>2025 卷尾 reference：man sort（p.38 of 45）</summary><div><img src="img/pp25-man-sort.jpg" alt="man sort" loading="lazy"><ul><li>Write sorted concatenation of all FILE(s) to standard output；冇 FILE 就讀 stdin（所以可以接 pipe）。</li><li><code>-d</code> dictionary-order、<code>-u</code> unique（output only the first of an equal run）。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.3–8、p.10：Good style of Unix programming</summary><div><img src="img/M3-p03.jpg" alt="Misc 3 p.3" loading="lazy"><img src="img/M3-p04.jpg" alt="Misc 3 p.4" loading="lazy"><img src="img/M3-p05.jpg" alt="Misc 3 p.5" loading="lazy"><img src="img/M3-p06.jpg" alt="Misc 3 p.6" loading="lazy"><img src="img/M3-p07.jpg" alt="Misc 3 p.7" loading="lazy"><img src="img/M3-p08.jpg" alt="Misc 3 p.8" loading="lazy"><img src="img/M3-p10.jpg" alt="Misc 3 p.10" loading="lazy"><ul>
+<li>p.3：8-char tabs、≤3 levels、switch/case 對齊、一行一條 instruction。p.4：80 columns。</li>
+<li>p.5：non-function block 嘅 <code>{</code> 同行；function 嘅 <code>{</code> 另起一行。p.6：if/switch/case/for/do/while 後加空格；sizeof/typeof 唔加；<code>char *ptr</code>。</li>
+<li>p.7：binary／ternary operator 兩邊加空格；unary、++／-- 唔加；<code>.</code>、<code>-&gt;</code> 唔加。p.8：local 變數短（i、tmp），global 變數用 lower_case_with_underscore，唔用 camelCase／Hungarian。</li>
+<li>p.10：action function（open、close）return -Exxx／0；predicate（is_file）return 0／non-zero；計算結果嘅唔使跟。</li></ul></div></details>
+<span class="lab eg">例子：Demo Task 10（bash 實測）</span>
+<pre><code>#!/bin/bash
+if test -f $1; then
+  echo "lines: `wc -l &lt; $1`"
+  for ((i = 0; i &lt; $2; i = i + 1)); do printf "*"; done
+  echo
+else
+  echo "$1 does not exist"
+fi
+$ bash t10.sh a.c 5      →  lines: 3  /  *****
+$ bash t10.sh nofile 3   →  nofile does not exist</code></pre>
+<span class="lab trap">易錯</span><ul><li><code>sort</code> 預設唔刪重複；要 <code>-u</code>。</li><li><code>wc -l file</code> 會印埋檔名；<code>wc -l &lt; file</code> 只印數字。</li></ul>
+</div>

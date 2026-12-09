@@ -1,0 +1,134 @@
+
+<h2 id="demo">三、完整示範：2018 Q1（20 分）</h2>
+<details class="shot paper"><summary>原卷：2018 Q1、Q2（p.1 of 2）</summary><div><img src="img/pp18-Q1Q2.jpg" alt="2018 Q1 Q2" loading="lazy"></div></details>
+<h4>題目逐句睇</h4>
+<ul class="read">
+<li>i-node 64 bytes；48 bytes metadata；剩低 16 bytes = <b>同數目</b>嘅 direct 同 single indirect pointers，冇 double／triple；pointer 4 bytes；data block 4KB。</li>
+<li>Q1.1 幾多個 direct／single？Q1.2 最大檔案？Q1.3 讀 bytes offset+1 … offset+count，要用邊啲 pointer；例子：(4000, 1000) → 1st、2nd direct；(8000, 2000) → 2nd direct + 1st single indirect → direct pointer[1]。</li></ul>
+<ol class="steps">
+<li>16 ÷ 4 = 4 個 pointer ⇒ <b>2 direct + 2 single indirect</b>。</li>
+<li>p = 4096 ÷ 4 = 1024。最大 = 2 × 4KB + 2 × 1024 × 4KB = 8KB + 8MB = <b>8,396,800 bytes</b>。</li>
+<li>Block 範圍：direct 1 = byte 0–4095、direct 2 = 4096–8191；single #1 = 8192 起嘅 1024 個 block（到 4,202,495），single #2 之後。</li>
+<li>(1) 10000–19999：block 2–4 ⇒ k = 0–2 ⇒ 1st single → [1]、[2]、[3]。</li>
+<li>(2) 400000–404999：block 97–98 ⇒ k = 95–96 ⇒ 1st single → [96]、[97]。</li>
+<li>(3) 3000000–3019999：block 732–737 ⇒ k = 730–735 ⇒ 1st single → [731]…[736]。（全部用 p3_verify.py 核對，兩個例子都對得返。）</li></ol>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>16/4 = 4 ⇒ 2+2；p = 1024；最大 8MB + 8KB；block = ⌊byte ÷ 4096⌋，減 2 就係 single 入面嘅 index（+1 變 1-based）。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>1. The 16 bytes hold 16 / 4 = 4 pointers, so there are <b>2 direct pointers and 2 single indirect pointers</b>.</p>
+<p>2. A 4KB block holds 4096 / 4 = 1024 pointers. Maximum file size = 2 × 4KB + 2 × 1024 × 4KB = 8KB + 8MB = <b>8,396,800 bytes</b> (≈ 8.008 MB).</p>
+<p>3.</p>
+<div class="tw"><table class="nostack"><tr><th></th><th>Offset</th><th>Count</th><th>Pointers</th></tr>
+<tr><td>(1)</td><td>10000</td><td>10000</td><td>1st single indirect → direct pointer[1], [2], [3]</td></tr>
+<tr><td>(2)</td><td>400000</td><td>5000</td><td>1st single indirect → direct pointer[96], [97]</td></tr>
+<tr><td>(3)</td><td>3000000</td><td>20000</td><td>1st single indirect → direct pointer[731], [732], [733], [734], [735], [736]</td></tr></table></div>
+<p>Method: bytes offset … offset+count−1; block index = ⌊byte / 4096⌋; blocks 0–1 use the direct pointers; for block index b ≥ 2, k = b − 2 and the entry is direct pointer[k + 1] inside the 1st single indirect block (k &lt; 1024).</p></div>
+<div class="mark"><b>評分重點</b>1.（4%）2+2；2.（4%）有計算過程；3.（12%）每行 4%，格式跟例子（「1st single indirect pointer → direct pointer[n]」）。</div></div></details>
+
+<h2 id="past">四、Past paper + Quiz 全答</h2>
+<h3 id="p18">2018 Q2（10 分）雙向 pipe</h3>
+<ul class="read"><li>「sketch of the code to implement bi-directional communication between a parent and a child process. (No need to include header files)」→ 兩條 pipe + fork + 各自關唔用嘅一頭。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>pipe(p2c)、pipe(c2p) → fork → child：關 p2c[1]、c2p[0]，讀 p2c[0]、寫 c2p[1]；parent 相反；用完 close，parent wait。</div>
+<div class="full"><b>Answer（gcc 實測輸出：child got: hi child／parent got: hi parent）</b>
+<pre><code>int main(void) {
+    int p2c[2], c2p[2];        /* parent-to-child, child-to-parent */
+    char buf[100];
+    pipe(p2c);  pipe(c2p);
+    if (fork() == 0) {         /* child */
+        close(p2c[1]);  close(c2p[0]);
+        read(p2c[0], buf, sizeof(buf));
+        printf("child got: %s\n", buf);
+        write(c2p[1], "hi parent", strlen("hi parent") + 1);
+        close(p2c[0]);  close(c2p[1]);
+    } else {                   /* parent */
+        close(p2c[0]);  close(c2p[1]);
+        write(p2c[1], "hi child", strlen("hi child") + 1);
+        read(c2p[0], buf, sizeof(buf));
+        printf("parent got: %s\n", buf);
+        close(p2c[1]);  close(c2p[0]);
+        wait(NULL);
+    }
+    return 0;
+}</code></pre></div>
+<div class="mark"><b>評分重點</b>兩條 pipe；fd[0] 讀、fd[1] 寫用啱；fork 後關唔用嘅端；有 read 同 write 兩個方向。出處 03 p.62–63。</div></div></details>
+
+<h3 id="p17">2017 Q1、Q3（LI Shuai）</h3>
+<details class="shot paper"><summary>原卷：2017 Q1–Q3</summary><div><img src="img/pp17-Q1Q3.jpg" alt="2017 Q1-Q3" loading="lazy"><ul><li>Q2（major vs minor number）喺 <a href="P4-L4-6.html">P4</a>。</li></ul></div></details>
+<h4>2017 Q1（20 分）變數版最大檔案</h4>
+<ul class="read"><li>Pointer A0 bytes、block A0 KB；B0 direct、C0 single、D0 double、E0 triple；1KB = 1024 bytes。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>p = A0·1024 ÷ A0 = 1024 = 1K ⇒ 每升一級 ×1K。</div>
+<div class="full"><b>Answer</b><p>Pointers per block = (A0 × 1024 bytes) / (A0 bytes) = 1024 = 1K.</p>
+<p>Max size = A0 KB × (B0 + C0 × 1K + D0 × 1K² + E0 × 1K³) = <b>B0·A0 KB + C0·A0 MB + D0·A0 GB + E0·A0 TB</b>.</p></div>
+<div class="mark"><b>評分重點</b>寫出每 block 嘅 pointer 數 + 四項分別嘅 size + 總和。</div></div></details>
+<h4>2017 Q3（10 分）<code>ls &gt; my_temp</code> 之後嘅三張表</h4>
+<ul class="read"><li>之前：fd[1] → SFT「tty」→ i-node table（tty）。要畫執行 <code>ls &gt; my_temp</code> 之後。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>Shell 為 ls：開 my_temp（write）⇒ 新 SFT entry + 新 i-node entry；fd 1 改指新 entry；fd 0、2 仍然指 tty。</div>
+<div class="full"><b>Answer</b><p>After the command, in the fd table of the ls process: [0] and [2] still point to the SFT entry of tty; [1] now points to a <b>new SFT entry</b> for my_temp (opened for write, offset 0), which points to a <b>new in-memory i-node entry</b> for my_temp (my_temp is created if it does not exist, or truncated). The tty SFT entry still points to the tty i-node. This is done by opening my_temp, closing fd 1 and duplicating the new descriptor into fd 1 (dup), then exec-ing ls.</p>
+<p>（圖：見第二部分卡 8 嘅 SVG。）</p></div>
+<div class="mark"><b>評分重點</b>三張表都要畫；fd 1 嘅箭咀改向；新 SFT entry + 新 i-node entry。</div></div></details>
+
+<h3 id="p17s1">2017s1 Q1、Q2（SHAO Zili）</h3>
+<details class="shot paper"><summary>原卷：2017s1 Q1（p.2–3）</summary><div><img src="img/pp17s1-Q1a.jpg" alt="2017s1 Q1" loading="lazy"><img src="img/pp17s1-Q1bQ2.jpg" alt="2017s1 Q1 table and Q2" loading="lazy"></div></details>
+<h4>2017s1 Q1（15 分）read_t 讀邊啲 block</h4>
+<ul class="read"><li>SFS i-node：2 direct（4、6）+ 1 single indirect（7）；pointer 4B、block 4KB。Block 7 cell 0–9 = 8、10、11、13、14、15、20、<b>22</b>、55、58（OCR 曾誤讀，原圖係 22）。</li><li>只列有<b>檔案資料</b>嘅 block（唔計 block 7 本身）。例子：(100, 200) → 4；(100, 5000) → 4, 6。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>邏輯 block 0→4、1→6、2→8、3→10、4→11、5→13、6→14、7→15、8→20、9→22、10→55、11→58；用 ⌊byte ÷ 4096⌋。</div>
+<div class="full"><b>Answer</b>
+<div class="tw"><table class="nostack"><tr><th></th><th>Call</th><th>Bytes</th><th>Blocks read</th></tr>
+<tr><td>(i)</td><td>read_t(inum, 5000, buf1, 5000)</td><td>5000–9999</td><td>6, 8</td></tr>
+<tr><td>(ii)</td><td>read_t(inum, 10000, buf1, 10000)</td><td>10000–19999</td><td>8, 10, 11</td></tr>
+<tr><td>(iii)</td><td>read_t(inum, 11000, buf1, 20000)</td><td>11000–30999</td><td>8, 10, 11, 13, 14, 15</td></tr>
+<tr><td>(iv)</td><td>read_t(inum, 12000, buf1, 30000)</td><td>12000–41999</td><td>8, 10, 11, 13, 14, 15, 20, 22, 55</td></tr></table></div></div>
+<div class="mark"><b>評分重點</b>次序要啱；唔好列 7（indirect block 唔係 file data）。假設檔案夠大（題目冇講 size）。</div></div></details>
+<details class="shot paper"><summary>原卷：2017s1 Q2 (i)(ii)（p.4）</summary><div><img src="img/pp17s1-Q2b.jpg" alt="2017s1 Q2" loading="lazy"></div></details>
+<h4>2017s1 Q2（15 分）目錄 block 內容 + 路徑解析</h4>
+<ul class="read"><li>樹：/ → dir5（dir1→rfile1、dir8→dir12→rfile2,3,6、dir9）、dir4（dir2）、dir7（dir11→rfile4）、dir10（dir6→rfile5、dir3）。</li><li>i-number：/ = 0、dirN = N、rfile1–6 = 13–18；directory dirN 嘅 data block = N。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>每個 block：. 自己、.. parent（root 係自己）、再列 children；路徑：inode → block 交替。</div>
+<div class="full"><b>Answer</b>
+<div class="tw"><table class="nostack"><tr><th>Block</th><th>Contents (filename inode_number)</th></tr>
+<tr><td>0 (/)</td><td>. 0 ｜ .. 0 ｜ dir5 5 ｜ dir4 4 ｜ dir7 7 ｜ dir10 10</td></tr>
+<tr><td>1 (dir1)</td><td>. 1 ｜ .. 5 ｜ rfile1 13</td></tr>
+<tr><td>2 (dir2)</td><td>. 2 ｜ .. 4</td></tr>
+<tr><td>3 (dir3)</td><td>. 3 ｜ .. 10</td></tr>
+<tr><td>4 (dir4)</td><td>. 4 ｜ .. 0 ｜ dir2 2</td></tr>
+<tr><td>5 (dir5)</td><td>. 5 ｜ .. 0 ｜ dir1 1 ｜ dir8 8 ｜ dir9 9</td></tr></table></div>
+<p>(ii) /dir5/dir8/dir12/rfile3: inode 0 → block 0 → inode 5 → block 5 → inode 8 → block 8 → inode 12 → block 12 → inode 15.</p></div>
+<div class="mark"><b>評分重點</b>. 同 .. 都要寫；root 嘅 .. = 0；路徑由 inode 0 開始、停喺 inode 15。（用程式由樹自動生成核對。）</div></div></details>
+
+<h3 id="quiz">Canvas Quiz 1 Q4、Q6</h3>
+<p class="q">Quiz 1 Q4（myproducer 每秒 append 一行去 log.txt；myconsumer 不停 read 再 print；buf 有 1024 格）：邊個改法唔會整出 crash？</p>
+<details class="ans"><summary>睇答案</summary><div><div class="k3"><b>🔑</b>buf[0..1023]：將 line 18 嘅 num 改做 1023（buf[1023] = 0）冇越界 ⇒ <b>唔會 crash</b>。</div><ul><li>sizeof(buf)−1 改 1022：每次讀少一格，唔 crash。</li><li><code>&amp;</code> 令 producer 喺 background，shell 即刻收第二個 command。</li><li>Consumer 係無限 loop，唔會自己返 prompt。</li></ul><p>（你之前貼嘅文字版冇完整 code，所以只解釋答案原理。）</p></div></details>
+<p class="q">Quiz 1 Q6：<code>echo "hello!" &gt; log1.txt; ln log1.txt log2.txt; ln -s log1.txt log3.txt; mv log1.txt ..; echo "goodbye!" &gt; ../log1.txt</code>；之後 cat log1.txt、log2.txt、log3.txt、../log1.txt？</p>
+<details class="ans"><summary>睇答案</summary><div><div class="k3"><b>🔑</b>Hard link 跟 i-node、symlink 跟名 ⇒ <b>A（搵唔到）、C（goodbye!）、A、C</b>。</div><p>Linux 實測：<code>cat log1.txt</code> → No such file；<code>log2.txt</code> → goodbye!；<code>log3.txt</code> → No such file（dangling symlink）；<code>../log1.txt</code> → goodbye!。<code>ls -li</code> 見 log2.txt link count = 2。</p></div></details>
+
+<h2 id="drill">五、Drill</h2>
+<div class="practice"><span class="src">Drill 1 · 最大檔案</span><p>Block 2KB、pointer 4 bytes、10 direct、1 single、1 double、冇 triple。最大檔案？</p>
+<details class="ans"><summary>睇答案</summary><div><p>p = 2048 ÷ 4 = 512。Max = 2KB × (10 + 512 + 512²) = 20KB + 1MB + 512MB = <b>513MB + 20KB</b>（= 537,939,968 bytes）。</p></div></details></div>
+<div class="practice"><span class="src">Drill 2 · offset → pointer（2018 Q1 設定）</span><p>(offset, count) = (8191, 2) 同 (4202000, 1000)？</p>
+<details class="ans"><summary>睇答案</summary><div><p>(8191, 2)：bytes 8191–8192 ⇒ 2nd direct + 1st single → [1]。(4202000, 1000)：bytes 4202000–4202999；block 1025–1026 ⇒ k = 1023 → 1st single → [1024]；k = 1024 → <b>2nd single → [1]</b>。</p></div></details></div>
+<div class="practice"><span class="src">Drill 3 · 目錄 block（2017s1 Q2 設定）</span><p>寫出 block 8、10、12 嘅內容；/dir10/dir6/rfile5 嘅解析次序。</p>
+<details class="ans"><summary>睇答案</summary><div><p>Block 8：. 8、.. 5、dir12 12。Block 10：. 10、.. 0、dir6 6、dir3 3。Block 12：. 12、.. 8、rfile2 14、rfile3 15、rfile6 18。路徑：inode 0 → block 0 → inode 10 → block 10 → inode 6 → block 6 → inode 17。</p></div></details></div>
+<div class="practice"><span class="src">Drill 4 · dup</span><p>一個 process 已開 0、1、2；<code>fd = open("a.txt", O_WRONLY|O_CREAT, 0644); close(1); x = dup(fd); printf("hi\n");</code> fd、x 係幾多？hi 去咗邊？</p>
+<details class="ans"><summary>睇答案</summary><div><p>fd = 3（最細空位）；close(1) 之後 dup 攞最細空位 ⇒ x = 1；printf 寫 stdout（fd 1）⇒ hi 寫入 a.txt（Demo Task 8 實測一樣）。</p></div></details></div>
+
+<h2 id="fill">六、填充</h2>
+<div class="practice fill"><span class="src">Fill 1 · 概念</span>
+<pre><code>The file name is stored in the [[directory§directory file]], not in the i-node.
+A <name, i-number> pair is called a [[link]].
+Hard link command: ln My1.dat My2.dat; symbolic link: ln [[-s]] My1.dat My1SymLink.dat
+Hard links must be on the same [[file system§filesystem]]; symbolic links can cross it.
+Standard fds: stdin [[0]], stdout [[1]], stderr [[2]]
+A new file gets the [[lowest§lowest available]] unused fd.
+fd table → [[system file table§SFT]] → in-memory [[i-node§inode]] table
+pipe(fd): fd[ [[0]] ] is for reading, fd[ [[1]] ] is for writing
+ls -l first char: d = directory, l = [[symbolic link§symlink]], c = [[character device§character special]]</code></pre>{{FILLBAR}}</div>
+<div class="practice fill"><span class="src">Fill 2 · 2018 Q1</span>
+<pre><code>Direct pointers: [[2]]   Single indirect pointers: [[2]]
+Pointers per block: [[1024]]
+Max file size (bytes): [[8396800§8,396,800]]
+(10000, 10000): 1st single indirect -> direct pointer[1], [2], [ [[3]] ]
+(400000, 5000): 1st single indirect -> direct pointer[ [[96]] ], [97]</code></pre>{{FILLBAR}}</div>

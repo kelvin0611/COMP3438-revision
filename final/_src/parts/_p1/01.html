@@ -1,0 +1,28 @@
+<h1>P1 · L0–L1 OS 背景、Unix 概覽、Shell 指令</h1>
+<p class="sub">2025 起每年約 17 分 + Canvas Quiz 1 · 對應 L0_Background、L1_Overview of Unix（+ Demo Task 1–13）、Miscellaneous Knowledge Points 3（coding style、grep demo）、Lab2、Lab12 · 2025 B.2.1、B.3、2018 Q3、Quiz 1 Q1／Q3／Q5</p>
+<ul class="toc">
+<li><a href="#exam">一、點考</a></li><li><a href="#notes">二、筆記：由零講起（12 張卡）</a></li>
+<li><a href="#demo">三、完整示範：2025 B.3（15 分）</a></li><li><a href="#past">四、Past paper + Quiz 全答</a></li>
+<li><a href="#drill">五、Drill：預測指令題</a></li><li><a href="#fill">六、填充</a></li>
+<li><a href="#mcq">七、T/F + MC</a></li><li><a href="#short">八、短答題</a></li><li><a href="#faq">九、常見疑問</a></li></ul>
+
+<h2 id="exam">一、點考</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>2025 新題型</b>：寫一行 shell 指令，有<b>字元上限</b>（gcc ≤15、grep ≤35、find ≤30、cat ≤35、cat+sort ≤47），超過 = 0 分。</li>
+<li>考嘅指令全部嚟自 L1 Demo Task 6、11、12、13 同 Lab12：<code>gcc</code>、<code>find -type f -name</code>、反引號 <code>`…`</code>、<code>grep -r -E</code>、<code>sort -u</code>。</li>
+<li>卷尾有 man page（grep、find、sort、gcc、cat…），考試時可以查 option，但要事先識用。</li>
+<li>概念題（Quiz 1、舊卷）：OS 類型、interrupt 點處理、system call、Unix features、polling vs interrupt。</li></ul></div>
+<h3>歷年題目／分數表</h3>
+<div class="tw"><table class="stack"><tr><th>卷</th><th>題</th><th>考咩</th><th>分</th><th>位置</th></tr>
+<tr><td>2025</td><td>B.2.1</td><td>gcc compile + link 做 b2（≤15 字元）</td><td>2</td><td><a href="#p25">四</a></td></tr>
+<tr><td>2025</td><td>B.3.1</td><td>grep ERE 搵 v 開頭嘅 C word（≤35）</td><td>6</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>B.3.2–3.4</td><td>find 所有 .c regular file（≤30）→ cat `…`（≤35）→ | sort -u（≤47）</td><td>9</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>B.2.2</td><td>執行 b2（execvp pwd）輸出咩</td><td>3</td><td><a href="P2-L2.html">P2</a></td></tr>
+<tr><td>2018</td><td>Q3</td><td>Polling vs interrupt-based driver</td><td>10</td><td><a href="#p18">四</a></td></tr>
+<tr><td>Quiz 1</td><td>Q1、Q3、Q5</td><td>Real-time OS；邊樣唔涉及 interrupt；grep + `find`</td><td>—</td><td><a href="#quiz">四</a></td></tr></table></div>
+<h3>答題步驟（指令題）</h3>
+<ol class="steps">
+<li>拆要求：「由邊度搵（<code>.</code>＋遞迴）」→「搵咩（regular file？名？內容？）」→「點輸出（只列名？印內容？排序？）」。</li>
+<li>揀工具：搵<b>檔案名</b>用 <code>find</code>；搵<b>內容</b>用 <code>grep</code>；將一個指令嘅<b>輸出當參數</b>用反引號；將輸出當 <b>stdin</b> 用 <code>|</code>。</li>
+<li>寫最短版本：option 可以合併（<code>-rE</code>）；pattern 用雙引號包住防 shell 展開。</li>
+<li>逐個字元數（空格都算），對住上限。</li></ol>

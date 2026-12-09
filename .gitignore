@@ -3,3 +3,8 @@ final/_src/out/
 final/_p5_delivery.tar
 .DS_Store
 Icon?
+final/_src/verify/c2/*
+!final/_src/verify/c2/*.c
+final/_x/
+final/_delivery.tar
+final/_x/

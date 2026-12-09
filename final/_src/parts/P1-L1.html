@@ -1,0 +1,388 @@
+<h1>P1 · L0–L1 OS 背景、Unix 概覽、Shell 指令</h1>
+<p class="sub">2025 起每年約 17 分 + Canvas Quiz 1 · 對應 L0_Background、L1_Overview of Unix（+ Demo Task 1–13）、Miscellaneous Knowledge Points 3（coding style、grep demo）、Lab2、Lab12 · 2025 B.2.1、B.3、2018 Q3、Quiz 1 Q1／Q3／Q5</p>
+<ul class="toc">
+<li><a href="#exam">一、點考</a></li><li><a href="#notes">二、筆記：由零講起（12 張卡）</a></li>
+<li><a href="#demo">三、完整示範：2025 B.3（15 分）</a></li><li><a href="#past">四、Past paper + Quiz 全答</a></li>
+<li><a href="#drill">五、Drill：預測指令題</a></li><li><a href="#fill">六、填充</a></li>
+<li><a href="#mcq">七、T/F + MC</a></li><li><a href="#short">八、短答題</a></li><li><a href="#faq">九、常見疑問</a></li></ul>
+
+<h2 id="exam">一、點考</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>2025 新題型</b>：寫一行 shell 指令，有<b>字元上限</b>（gcc ≤15、grep ≤35、find ≤30、cat ≤35、cat+sort ≤47），超過 = 0 分。</li>
+<li>考嘅指令全部嚟自 L1 Demo Task 6、11、12、13 同 Lab12：<code>gcc</code>、<code>find -type f -name</code>、反引號 <code>`…`</code>、<code>grep -r -E</code>、<code>sort -u</code>。</li>
+<li>卷尾有 man page（grep、find、sort、gcc、cat…），考試時可以查 option，但要事先識用。</li>
+<li>概念題（Quiz 1、舊卷）：OS 類型、interrupt 點處理、system call、Unix features、polling vs interrupt。</li></ul></div>
+<h3>歷年題目／分數表</h3>
+<div class="tw"><table class="stack"><tr><th>卷</th><th>題</th><th>考咩</th><th>分</th><th>位置</th></tr>
+<tr><td>2025</td><td>B.2.1</td><td>gcc compile + link 做 b2（≤15 字元）</td><td>2</td><td><a href="#p25">四</a></td></tr>
+<tr><td>2025</td><td>B.3.1</td><td>grep ERE 搵 v 開頭嘅 C word（≤35）</td><td>6</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>B.3.2–3.4</td><td>find 所有 .c regular file（≤30）→ cat `…`（≤35）→ | sort -u（≤47）</td><td>9</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>B.2.2</td><td>執行 b2（execvp pwd）輸出咩</td><td>3</td><td><a href="P2-L2.html">P2</a></td></tr>
+<tr><td>2018</td><td>Q3</td><td>Polling vs interrupt-based driver</td><td>10</td><td><a href="#p18">四</a></td></tr>
+<tr><td>Quiz 1</td><td>Q1、Q3、Q5</td><td>Real-time OS；邊樣唔涉及 interrupt；grep + `find`</td><td>—</td><td><a href="#quiz">四</a></td></tr></table></div>
+<h3>答題步驟（指令題）</h3>
+<ol class="steps">
+<li>拆要求：「由邊度搵（<code>.</code>＋遞迴）」→「搵咩（regular file？名？內容？）」→「點輸出（只列名？印內容？排序？）」。</li>
+<li>揀工具：搵<b>檔案名</b>用 <code>find</code>；搵<b>內容</b>用 <code>grep</code>；將一個指令嘅<b>輸出當參數</b>用反引號；將輸出當 <b>stdin</b> 用 <code>|</code>。</li>
+<li>寫最短版本：option 可以合併（<code>-rE</code>）；pattern 用雙引號包住防 shell 展開。</li>
+<li>逐個字元數（空格都算），對住上限。</li></ol>
+
+<h2 id="notes">二、筆記：由零講起</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>OS = user 同 hardware 中間人：令 hardware 易用、管理資源、用得有效率。</li>
+<li>OS 係 <b>event driven</b>：hardware interrupt（外部設備，任何時候）同 software interrupt（trap／exception，同 CPU clock 同步）。</li>
+<li>Unix = kernel（privileged mode）+ shell + commands／utilities + files。User program 透過 <b>system call</b>（trap 入 kernel mode）攞 kernel 服務。</li>
+<li>Unix 哲學：細工具、每個做一樣嘢，用 shell 嘅 <code>&gt;</code> <code>&gt;&gt;</code> <code>&lt;</code> <code>|</code> <code>``</code> 砌埋一齊。</li></ul></div>
+
+<div class="concept" id="c1">
+<h3>1. OS 係咩？OS 類型、single vs multi-tasking</h3>
+<div class="one"><b>一句講完：</b>OS 係 user 同 hardware 之間嘅中間人；按運作方式分 batch、time-sharing、parallel、distributed、real-time；Unix 係 multitasking + multiuser。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>Batch</b>：一次交一大批工作，OS 決定次序，一個做完先到下一個。</li>
+<li><b>Time-sharing</b>：多個 user 共用一粒 CPU，輪流執行，似每人有自己 CPU。</li>
+<li><b>Parallel</b>：多粒 CPU 緊密連接（throughput、fault tolerance 好啲）；<b>Distributed</b>：多粒 CPU 經網絡鬆散連接。</li>
+<li><b>Real-time</b>：好嚴格嘅 response time，週期性 task，每個 job 有 deadline（Quiz 1 Q1：駕駛飛機）。</li>
+<li>Single tasking（MS-DOS）：簡單、少保安風險，但 CPU 用得差。Multitasking（Unix、Windows NT）：複雜、要保護 task 之間嘅 memory，但資源用得好、支援互動。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide L0 p.2–3：Definition；Runtime View of OS</summary><div><img src="img/L0-p02.jpg" alt="L0 p.2" loading="lazy"><img src="img/L0-p03.jpg" alt="L0 p.3" loading="lazy"><ul>
+<li>p.2：OS is an intermediary between a computer user and the hardware：make hardware convenient、manage resources、use hardware efficiently。</li>
+<li>p.3：由上而下：User(s) → user level（OS user tools、interpreter、browser、office、compiler、assembler/linker）→ OS 同 user layer libraries → <b>Operating Systems Kernel</b> → Hardware。紅字標 OS 嘅部分。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.4–5：Types of OSs</summary><div><img src="img/L0-p04.jpg" alt="L0 p.4" loading="lazy"><img src="img/L0-p05.jpg" alt="L0 p.5" loading="lazy"><ul>
+<li>p.4：Batch（single CPU、back-to-back single tasking）；Time-sharing（multiple users、many terminals、感覺有多粒 dedicated CPU）。</li>
+<li>p.5：Parallel（closely coupled）、Distributed（loosely coupled via networking）、Real-time（very strict response time、periodic tasks、每個 job 有 strict deadline）。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.6–7：Single tasking vs Multitasking</summary><div><img src="img/L0-p06.jpg" alt="L0 p.6" loading="lazy"><img src="img/L0-p07.jpg" alt="L0 p.7" loading="lazy"><ul>
+<li>Single：每個 task 一開始就做到尾冇人打斷；易實作、少 security risk；<b>poor utilization</b>；例子 MS-DOS。</li>
+<li>Multi：very complex、serious security issues（點樣保護共用 memory）；much higher utilization；支援互動；例子 Unix、Windows NT。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.12：Protection and Security</summary><div><img src="img/L0-p12.jpg" alt="L0 p.12" loading="lazy"><ul><li>OS 要保護自己（reserved memory 只有 OS 用得），亦可能要保護 user 之間。</li></ul></div></details>
+<span class="lab pic">圖解：Runtime 分層</span>
+<div class="mflow"><div class="mfcol"><div class="fb">User(s)</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb hl2">User level：shell、compiler、browser…</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb hl2">OS + user layer libraries</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb ac2">OS kernel</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb">Hardware</div></div></div>
+<span class="lab trap">易錯</span><ul><li>Time-sharing ≠ real-time：前者求公平輪流，後者求準時。</li><li>Multitasking 嘅缺點係 complex + security，唔係 utilization 差。</li></ul>
+</div>
+
+<div class="concept" id="c2">
+<h3>2. Interrupt：點樣處理、interrupt table、PIC／IRQ</h3>
+<div class="one"><b>一句講完：</b>設備或者程式發出 interrupt，CPU 每執行完一條 instruction 就檢查；有就轉 kernel mode，用 interrupt number 查 interrupt table 搵 handler，保存 PC 等狀態入 stack，跳去 handler，做完再返嚟繼續。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>兩類：<b>hardware interrupt</b>（外部 hardware、任何時候）；<b>software interrupt</b>（又叫 exception、trap；由 software 觸發，同 CPU clock 同步）。</li>
+<li>Interrupt table：一個大 array，每格係 handler 嘅 address；Intel 0–255；固定大小所以易計：<code>memloc = iptr + 8 * intNum</code>。</li>
+<li>PIC（Programmable Interrupt Controller）經 IRQ 線（或 bus 上嘅 virtual IRQ）連 I/O device；PIC 再連 CPU。</li>
+<li><b>6 步</b>：① 轉 kernel mode ② 攞 interrupt number ③ 讀 interrupt table entry ④ 保存 process state（特別係 PC）入 stack ⑤ 保存 error code（如有）⑥ 將 table 入面嘅值載入 PC，開始行 handler。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide L0 p.13–15：Interrupts、philosophy、interrupt table</summary><div><img src="img/L0-p13.jpg" alt="L0 p.13" loading="lazy"><img src="img/L0-p14.jpg" alt="L0 p.14" loading="lazy"><img src="img/L0-p15.jpg" alt="L0 p.15" loading="lazy"><ul>
+<li>p.13：Modern OSs are event driven；兩種 events：Hardware Interrupts、Software Interrupts（aka Exceptions, Traps）。</li>
+<li>p.14：用 interrupt table + 特別 hardware 改變 CPU 執行；處理完 CPU 可以 resume 被打斷嘅 process。</li>
+<li>p.15：table = addresses array；每個 interrupt 有 number（Intel 0–255）；用 number 做 index 搵 routine。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.16–17：PIC、IRQ architecture</summary><div><img src="img/L0-p16.jpg" alt="L0 p.16" loading="lazy"><img src="img/L0-p17.jpg" alt="L0 p.17" loading="lazy"><ul>
+<li>p.16：CPU ⇔ PIC ⇔ I/O devices；⇔ 可以係 dedicated wire（IRQ）或者 bus 上嘅 message（virtual IRQ）。</li>
+<li>p.17：CPU 同 PIC 之間有 INTR 線，PIC 連住幾個 I/O device，全部掛喺 bus 上。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.19：Hardware Handling of Interrupts（6 步）</summary><div><img src="img/L0-p19.jpg" alt="L0 p.19" loading="lazy"><ul>
+<li>每條 instruction 執行完，CPU 檢查 IRQ pin 電壓有冇升高；有就做 1–6 步（見上面一分鐘重點）。</li>
+<li>第 3 步：special register 存 interrupt table 嘅 base address，例如 <code>memloc = iptr + 8 * intNum</code>。</li></ul></div></details>
+<details class="shot"><summary>Slide 05-II p.25–26：Interrupts in Linux driver；race condition</summary><div><img src="img/L05b-p25.jpg" alt="05-II p.25" loading="lazy"><img src="img/L05b-p26.jpg" alt="05-II p.26" loading="lazy"><ul>
+<li>p.25：設備好慢，用 interrupt 令 device 同 CPU 可以並行；Linux 用 <code>request_irq(irq, handler, flags, dev_name, dev_id)</code> 註冊 handler。</li>
+<li>p.26：Interrupt 隨時發生 ⇒ race condition；保護方法：spinlock、circular buffer、atomic lock variable；driver 唔好用 semaphore（會 sleep，interrupt context 唔可以 sleep）。</li></ul></div></details>
+<span class="lab pic">圖解：6 步</span>
+<div class="mflow"><div class="mfcol"><div class="fb ac2">① kernel mode</div><div class="fb">② 攞 int number（PIC／instruction）</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb hl2">③ 查 interrupt table<br>iptr + 8 × intNum</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb">④ 存 PC 等 state 入 stack</div><div class="fb">⑤ 存 error code</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb ac2">⑥ PC = handler address → 行 handler → resume</div></div></div>
+<span class="lab trap">易錯</span><ul><li>Trap／exception 係 <b>software</b> interrupt（例如 system call），唔係 hardware。</li><li>Quiz 1 Q3：<code>strlen(s)</code> 純 user space 計算，<b>唔涉及</b> interrupt；printf（write → I/O）、fsync、scheduling（timer）都涉及。</li></ul>
+</div>
+
+<div class="concept" id="c3">
+<h3>3. Polling vs interrupt-based（2018 Q3）</h3>
+<div class="one"><b>一句講完：</b>Polling = CPU 不斷主動問設備「好未」；interrupt = 設備好咗先通知 CPU，CPU 期間可以做其他嘢。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Polling：簡單、反應可預測，但浪費 CPU（busy wait）；04 p.18 提醒 busy wait 可能 lock up 成個系統。</li>
+<li>Interrupt：CPU 同 device 並行（05-II p.25），效率高，但要處理 race condition、context switch overhead。</li>
+<li>結論：一般慢 I/O 用 interrupt 較好；如果事件好頻密／延遲極短，polling 可能更好。</li></ul></div>
+<span class="lab pic">圖解</span>
+<div class="grid2"><div class="fb"><b>Polling</b><br>while (!ready) ; ← CPU 一直問<br>read data</div><div class="fb hl2"><b>Interrupt</b><br>CPU 做其他嘢…<br>device 好咗 → IRQ → handler 讀 data</div></div>
+<span class="lab trap">易錯</span><ul><li>唔好答「interrupt 一定好」：題目問 your opinion，要講條件（I/O 慢、事件稀疏 ⇒ interrupt）。</li></ul>
+</div>
+
+<div class="concept" id="c4">
+<h3>4. 點解要 OS／VM／middleware（Historical perspective）</h3>
+<div class="one"><b>一句講完：</b>App 直接寫喺 hardware 上面又複雜又唔靈活；OS API 遮住 hardware 差異；VM／middleware（例如 Java VM）再遮住 OS 差異。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>直接 hardware：要識晒低層細節（complexity），hardware 一換 app 就要改（inflexibility）。</li><li>OS API 唔變 ⇒ hardware 可以換。設計矛盾：盡用 hardware features vs 平台獨立 + 簡單 API。</li><li>VM API 唔變 ⇒ OS 同 hardware 都可以換。</li></ul></div>
+<details class="shot"><summary>Slide L0 p.22–23、p.25：Historical Perspective</summary><div><img src="img/L0-p22.jpg" alt="L0 p.22" loading="lazy"><img src="img/L0-p23.jpg" alt="L0 p.23" loading="lazy"><img src="img/L0-p25.jpg" alt="L0 p.25" loading="lazy"><ul>
+<li>p.22：Applications 直接喺 Hardware 上：Problems = Complexity、Inflexibility。</li><li>p.23：加 OS：OS API 遮 hardware heterogeneity；design goal conflict。</li><li>p.25：三部機 Hardware1/2/3、OS1 Unix／OS2 MacOS／OS3 Windows，上面都係 VM1（Java VM）⇒ app 唔使改。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>VM 遮 <b>OS</b> 差異；OS 遮 <b>hardware</b> 差異。</li></ul>
+</div>
+
+<div class="concept" id="c5">
+<h3>5. Unix 由咩組成：kernel、shell、commands、files</h3>
+<div class="one"><b>一句講完：</b>Kernel 係核心（privileged mode，管 process、memory、file、device…）；shell 係解釋指令嘅 user-level 程式；commands／utilities 係 250+ 個工具；檔案組織成一棵樹。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Unix 哲學：modular design、細工具各做一樣、file system、IPC、用 shell 嘅 <code>&gt; &gt;&gt; &lt; | ``</code> 組合。</li>
+<li>Kernel 職責：process scheduling／management、IPC、memory、file、network stack、date/time、accounting、security、device management、interrupt／exception handling。</li>
+<li>Shell：C shell、Bourne shell、Korn shell；Linux 常用 bash（Bourne 系）。Commands 唔係 kernel 一部分，但係 OS 一部分。</li>
+<li>1973 年 v4 用 C 重寫 ⇒ portable；POSIX 統一 Unix API。Linux 嚴格嚟講係 Unix-like（由零寫），但符合 POSIX。</li></ul></div>
+<details class="shot"><summary>Slide L1 p.5–6：Unix Philosophy；What makes up Unix</summary><div><img src="img/L1-p05.jpg" alt="L1 p.5" loading="lazy"><img src="img/L1-p06.jpg" alt="L1 p.6" loading="lazy"><ul>
+<li>p.5：Modular design；collection of simple tools；file system；IPC；tools 可以用 &gt;、&gt;&gt;、&lt;、|、`` 組合。</li>
+<li>p.6：同心圓：Hardware → Kernel（kernel mode）→ Shell、ls、vi、gcc…（user mode）。右邊解釋 kernel 同 shell。</li></ul></div></details>
+<details class="shot"><summary>Slide L1 p.8：Unix Kernel 職責</summary><div><img src="img/L1-p08.jpg" alt="L1 p.8" loading="lazy"><ul><li>Kernel 喺 privileged mode 行（full access）；列咗 10 項 main duties。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Shell 係 <b>user level</b> application，唔係 kernel。</li></ul>
+</div>
+
+<div class="concept" id="c6">
+<h3>6. System call 同 Unix 架構圖</h3>
+<div class="one"><b>一句講完：</b>System call 係 kernel 嘅入口（包成 function）：裏面用 software interrupt（trap）轉 kernel mode → 行 kernel routine → 經 scheduling 返 user mode。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>三步：① trap 轉 kernel mode ② execute kernel routines ③ switch back（via scheduling）to user mode。</li>
+<li>架構（L1 p.10）：User Program／Other Libraries → System Call Interface →（kernel）File Subsystem、Buffer Cache、Process Management（IPC、Scheduling、Memory Management）→ Device Drivers（Character、Block、Network）→ Hardware Control → Hardware。</li>
+<li>Device driver 將 hardware 包起，令 kernel 其他部分同 user level 唔使理 hardware（L1 p.13）。</li></ul></div>
+<details class="shot"><summary>Slide L1 p.9–10、p.13：System calls；Unix 架構</summary><div><img src="img/L1-p09.jpg" alt="L1 p.9" loading="lazy"><img src="img/L1-p10.jpg" alt="L1 p.10" loading="lazy"><img src="img/L1-p13.jpg" alt="L1 p.13" loading="lazy"><ul>
+<li>p.9：system call = entry point into the kernel，typically packaged as a function call，屬 OS API；三步實作。</li>
+<li>p.10：虛線分 User Level／Kernel Level／Hardware Level；user program 除咗 system call 仲可以 call 其他 library。</li>
+<li>p.13：同一幅圖，重點標 Device Drivers：encapsulate the hardware，提供 hardware independency。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Library function（例如 <code>strlen</code>）唔一定係 system call；<code>printf</code> 最終會 call <code>write</code>（system call）。</li></ul>
+</div>
+
+<div class="concept" id="c7">
+<h3>7. Unix 嘅 8 個 features</h3>
+<div class="one"><b>一句講完：</b>Portability、multiuser、multitasking、hierarchical file system、powerful shell、pipes、networking、robustness。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>Portable</b>：device driver 同 C interface 包住 hardware 細節。<b>Multiuser + multitask</b>：多 user 同時多 task（MS-DOS／舊 Windows 得 multitask 冇 multiuser）；支援 background processing（<code>&amp;</code>）。</li>
+<li><b>Hierarchical FS</b>：root directory 開始嘅樹。<b>Shell</b>：redirection、wildcard 處理一組檔案、shell script（可參數化）、有變數同 control flow。</li>
+<li><b>Pipe</b>：前一個 command 嘅 stdout 直接做下一個嘅 stdin，例如 <code>who | sort | lp</code>；效果等於一個大程式，唔使寫新 software。</li>
+<li><b>Networking</b>：TCP/IP + socket 抽象。<b>Robust</b>：出錯唔 abort，返 error value（int 負數／pointer NULL），用 <code>perror()</code> 印原因。</li></ul></div>
+<details class="shot"><summary>Slide L1 p.14、p.19–20：Features；Shell；Pipe</summary><div><img src="img/L1-p14.jpg" alt="L1 p.14" loading="lazy"><img src="img/L1-p19.jpg" alt="L1 p.19" loading="lazy"><img src="img/L1-p20.jpg" alt="L1 p.20" loading="lazy"><ul>
+<li>p.14：8 個 features 列表。</li><li>p.19：Redirection 例子 <code>ls &gt; myfiles</code>；一個 command 處理一組檔案；shell script；shell 可以當 programming language（string 變數、branching、iteration）。</li>
+<li>p.20：pipe 例子 <code>who | sort</code>、<code>who | sort | lp</code>；好處：組合細程式、唔使開發新 software。</li></ul></div></details>
+<details class="shot"><summary>Slide L1 p.22–23：Unix is robust（perror）</summary><div><img src="img/L1-p22.jpg" alt="L1 p.22" loading="lazy"><img src="img/L1-p23.jpg" alt="L1 p.23" loading="lazy"><ul>
+<li>p.22：error 時 return 負數（int）或 NULL（pointer），由程式自己檢查；<code>perror()</code> 輸出到 standard error。</li>
+<li>p.23：<code>if ((fd = open("my.file", O_RDONLY)) == -1) perror("Unsuccessful open of my.file");</code> → 印 <code>Unsuccessful open of my.file: No such file or directory</code>。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li><code>perror</code> 寫去 <b>stderr</b>（唔係 stdout），會喺你個 message 後面加 「: 原因」。</li></ul>
+</div>
+
+<div class="concept" id="c8">
+<h3>8. Shell 組合符號：&gt; &gt;&gt; &lt; | `…` &amp;</h3>
+<div class="one"><b>一句講完：</b><code>&gt;</code> 將 stdout 寫入檔案（清空），<code>&gt;&gt;</code> 加喺尾，<code>&lt;</code> 由檔案做 stdin，<code>|</code> 將前一個 stdout 接去後一個 stdin，<code>`cmd`</code> 先行 cmd 再將佢嘅輸出<b>貼落去做參數</b>，<code>&amp;</code> 喺 background 行。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Demo Task 4：<code>who &gt; log.txt</code>、<code>who &gt;&gt; log.txt</code>。Task 5：<code>wc -l &lt; log.txt</code>、<code>wc -l &lt; log.txt &gt; log2.txt</code>、<code>ls -l | wc -l &gt; log3.txt</code>。</li>
+<li><b>Pipe 傳內容，反引號傳參數</b>：<code>cat `find . -name "*.c"`</code> = cat 每個檔案嘅內容；<code>find … | cat</code> 只係印返檔案名。</li>
+<li><code>$(cmd)</code> 同 <code>`cmd`</code> 一樣，但多 1 個字元。</li></ul></div>
+<details class="shot"><summary>Slide L1 Demo p.2–3：Task 1–13</summary><div><img src="img/L1D-p02.jpg" alt="L1 Demo p.2" loading="lazy"><img src="img/L1D-p03.jpg" alt="L1 Demo p.3" loading="lazy"><ul>
+<li>p.2：Task 2 基本指令（ls、cd、pwd、which、touch、chmod、cp、mv、rm、mkdir、who、gcc、cat、less、man、wc…）；Task 4 output redirection；Task 5 input redirection + pipe；Task 6 寫、compile、執行 C。</li>
+<li>p.3：Task 10 shell script（$1、$2、test -f、wc -l、echo、printf、if/then/else/fi、for ((…))、while）；Task 11 用 find 列 regular files；Task 12 用 `` 印 Task 11 檔案嘅行數；Task 13 grep 搵有 printf 嘅 .c 檔，<code>grep -C</code> 印前後 2 行。</li></ul></div></details>
+<span class="lab pic">圖解：pipe vs 反引號</span>
+<figure class="fig"><svg viewBox="0 0 430 170" role="img" aria-label="pipe vs backquote" style="max-width:430px">
+<defs><marker id="p1m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<text x="8" y="18" font-size="13" font-weight="700">find . -name "*.c" | cat</text>
+<rect x="8" y="28" width="120" height="34" rx="6" class="fmap"/><text x="68" y="50" text-anchor="middle" font-size="12">find 輸出檔名</text>
+<line x1="128" y1="45" x2="200" y2="45" class="arr" marker-end="url(#p1m)"/><text x="164" y="38" text-anchor="middle" font-size="11">stdin</text>
+<rect x="202" y="28" width="220" height="34" rx="6" class="bx"/><text x="312" y="50" text-anchor="middle" font-size="12">cat 印返「./a.c ./b.c」（檔名）</text>
+<text x="8" y="100" font-size="13" font-weight="700">cat `find . -name "*.c"`</text>
+<rect x="8" y="110" width="120" height="34" rx="6" class="fmap"/><text x="68" y="132" text-anchor="middle" font-size="12">先行 find</text>
+<line x1="128" y1="127" x2="200" y2="127" class="arr" marker-end="url(#p1m)"/><text x="164" y="120" text-anchor="middle" font-size="11">變參數</text>
+<rect x="202" y="110" width="220" height="34" rx="6" class="facc"/><text x="312" y="132" text-anchor="middle" font-size="12">cat ./a.c ./b.c → 印內容</text>
+<text x="215" y="164" text-anchor="middle" font-size="11" class="small">2025 B.3.3 要「印內容」⇒ 一定係反引號</text>
+</svg></figure>
+<span class="lab trap">易錯</span><ul><li><code>&gt;</code> 會<b>清空</b>原檔；要加尾用 <code>&gt;&gt;</code>。</li><li>Quiz 1 Q5：<code>grep 'printf' `find . -name '*.c'`</code> 先啱；<code>find … | grep printf</code> 只會喺「檔名」入面搵 printf。</li></ul>
+</div>
+
+<div class="concept" id="c9">
+<h3>9. gcc：compile + link（2025 B.2.1）</h3>
+<div class="one"><b>一句講完：</b><code>gcc b2.c -o b2</code>：compile 同 link <code>b2.c</code>，輸出 executable <code>b2</code> 喺目前目錄（14 字元）。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>唔加 <code>-o</code> 會出 <code>a.out</code>。<code>-o</code> 同 source 次序可以調轉：<code>gcc -o b2 b2.c</code> 一樣 14 字元。</li><li>執行要 <code>./b2</code>（目前目錄通常唔喺 PATH）。</li><li>Kernel module（driver）唔係用 gcc 直接，係 <code>make</code>（P4）。</li></ul></div>
+<span class="lab eg">例子</span><pre><code>/home/cpslab$ gcc b2.c -o b2
+/home/cpslab$ ./b2
+/home/cpslab</code></pre>
+<span class="lab trap">易錯</span><ul><li>寫 <code>gcc -c b2.c</code> 只 compile 唔 link（出 b2.o），唔啱題目「compile and link」。</li></ul>
+</div>
+
+<div class="concept" id="c10">
+<h3>10. find：搵檔案（2025 B.3.2，Demo Task 11）</h3>
+<div class="one"><b>一句講完：</b><code>find 起點 條件…</code> 由起點遞迴行晒目錄樹，印出符合條件嘅 path；<code>-type f</code> = regular file，<code>-name "*.c"</code> = 名配 shell pattern。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>起點唔寫就預設 <code>.</code>，但寫埋最清楚：<code>find . -type f -name "*.c"</code>（26 字元）。</li><li><code>-type</code>：f regular、d directory、l symbolic link、c／b character／block special、p FIFO、s socket。</li><li>Pattern 要用引號包住，唔係 shell 會喺目前目錄先展開 <code>*.c</code>。</li></ul></div>
+<details class="shot paper"><summary>2025 卷尾 reference：man find（p.21–22 of 45）</summary><div><img src="img/pp25-man-find.jpg" alt="man find -name -type" loading="lazy"><ul><li>-name pattern：base of file name 配 shell pattern（<code>*</code>、<code>?</code>、<code>[]</code>）；記得用 quotes 防 shell 展開。</li><li>-type c：b、c、d、p、f、l、s、D。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>漏 <code>-type f</code>：一個叫 <code>d.c</code> 嘅<b>目錄</b>都會被搵到（我實測過）。</li><li>寫 <code>-name *.c</code>（冇引號）：目前目錄有 .c 檔時會出錯。</li></ul>
+</div>
+
+<div class="concept" id="c11">
+<h3>11. grep + extended regular expression（2025 B.3.1、Lab12、Demo Task 13）</h3>
+<div class="one"><b>一句講完：</b><code>grep -r -E "pattern" .</code>：遞迴（-r）搵目前目錄所有檔案，用 ERE（-E）pattern，印出符合嘅行（-o 就只印符合部分）。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Lab12 指定格式：<code>grep -R -E -e "…" .</code>（-R／-r 遞迴、-E ERE、-e 跟住 pattern）。可以合併成 <code>-rE</code>。</li>
+<li>ERE 元素（卷尾 man page 有）：<code>[a-z]</code> bracket、<code>[[:alnum:]]</code>、<code>*</code> 0 次或以上、<code>+</code> 1 次或以上、<code>?</code>、<code>{n,m}</code>、<code>|</code> alternation、<code>( )</code>、<code>^</code> 行頭、<code>$</code> 行尾、<code>\&lt;</code> <code>\&gt;</code> <code>\b</code> word 邊界、<code>\w</code> = <code>[_[:alnum:]]</code>。</li>
+<li>C identifier：<code>[a-zA-Z_][a-zA-Z0-9_]*</code>；以 v 開頭：<code>\bv[a-zA-Z0-9_]*</code>（\b 確保 v 係個字嘅開頭，<code>dev_v</code> 唔會中）。</li>
+<li><code>-C NUM</code>／<code>-A</code>／<code>-B</code>：印前後 context 行（Demo Task 13 用 <code>-C 2</code>）。</li></ul></div>
+<details class="shot"><summary>Misc 3 p.28：In-class Demo grep with extended regular expressions</summary><div><img src="img/M3-p28.jpg" alt="Misc 3 p.28" loading="lazy"><ul><li>Lecture 現場 demo（只得標題）；內容即 Lab12 第 1 點：<code>grep –R –E –e "…" .</code>。</li></ul></div></details>
+<details class="shot paper"><summary>2025 卷尾 reference：man grep（p.27、28、30 of 45）</summary><div><img src="img/pp25-man-grep1.jpg" alt="man grep synopsis -E -e" loading="lazy"><img src="img/pp25-man-grep2.jpg" alt="man grep -r regex" loading="lazy"><img src="img/pp25-man-grep3.jpg" alt="man grep anchors repetition" loading="lazy"><ul>
+<li>p.27：SYNOPSIS <code>grep [OPTION...] PATTERNS [FILE...]</code>；冇 FILE + recursive ⇒ 搵 working directory；<code>-E</code> ERE；<code>-e PATTERNS</code>。</li>
+<li>p.28：<code>-A／-B／-C NUM</code> context；<code>--include=GLOB</code>；<code>-r, --recursive</code>；REGULAR EXPRESSIONS 開始。</li>
+<li>p.30：<code>^</code>、<code>$</code>；<code>\&lt; \&gt;</code> 字頭字尾、<code>\b</code> 字邊界、<code>\w</code>；Repetition <code>? * + {n} {n,} {,m} {n,m}</code>；Alternation <code>|</code>；Precedence：repetition ≻ concatenation ≻ alternation（同 P5 RE 一樣）。</li></ul></div></details>
+<span class="lab eg">實測（container 跑過）</span>
+<pre><code>$ grep -rE "\bv[a-zA-Z0-9_]*" .
+./a.c:int v1 = 0; static int value_2;
+./a.c:int main(){int dev_v=1; void *vp; return v1+value_2;}
+./sub/deep/b.c:int vx; /* video */
+$ grep -rEo "\bv[a-zA-Z0-9_]*" .      # 加 -o 只印個字
+./a.c:v1
+./a.c:value_2
+./a.c:void   …</code></pre>
+<span class="lab trap">易錯</span><ul><li>冇 <code>\b</code>（或 <code>-w</code>）：<code>dev_v</code> 入面嘅 <code>v</code> 都會中。</li><li>冇 <code>-E</code>：BRE 入面 <code>+</code>、<code>|</code>、<code>( )</code> 冇特別意思。</li><li>冇 <code>-r</code>：只搵你列出嘅檔案，唔會落子目錄。</li></ul>
+</div>
+
+<div class="concept" id="c12">
+<h3>12. sort、wc、shell script、Unix coding style</h3>
+<div class="one"><b>一句講完：</b><code>sort</code> 排序（<code>-u</code> 順便刪重複、<code>-d</code> dictionary order），<code>wc -l</code> 數行；shell script 用 <code>$1 $2</code>、<code>test -f</code>、<code>if … fi</code>、<code>for ((…))</code>；kernel coding style：8 格 tab、≤3 層縮排、80 欄、<code>*</code> 貼變數名。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><code>sort -u</code> = <code>sort | uniq</code>（2025 B.3.4 用 -u 最短）。Man page：<code>-d</code> dictionary order、<code>-u</code> unique、<code>-c</code> check。</li>
+<li>Shell script（Demo Task 10）：<code>if test -f $1; then … else … fi</code>；<code>for ((i = 0; i &lt; $2; i = i + 1)); do printf "*"; done</code>。</li>
+<li>Coding style（Misc 3）：switch 嘅 case 同 switch 對齊；每行最多一條 instruction；function 嘅 <code>{</code> 另起一行，其他 block 同行；if／for／while 後加空格，sizeof 後唔加；action 名嘅 function return error code（-Exxx／0），predicate 返 boolean；唔好自創 macro。</li></ul></div>
+<details class="shot paper"><summary>2025 卷尾 reference：man sort（p.38 of 45）</summary><div><img src="img/pp25-man-sort.jpg" alt="man sort" loading="lazy"><ul><li>Write sorted concatenation of all FILE(s) to standard output；冇 FILE 就讀 stdin（所以可以接 pipe）。</li><li><code>-d</code> dictionary-order、<code>-u</code> unique（output only the first of an equal run）。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.3–8、p.10：Good style of Unix programming</summary><div><img src="img/M3-p03.jpg" alt="Misc 3 p.3" loading="lazy"><img src="img/M3-p04.jpg" alt="Misc 3 p.4" loading="lazy"><img src="img/M3-p05.jpg" alt="Misc 3 p.5" loading="lazy"><img src="img/M3-p06.jpg" alt="Misc 3 p.6" loading="lazy"><img src="img/M3-p07.jpg" alt="Misc 3 p.7" loading="lazy"><img src="img/M3-p08.jpg" alt="Misc 3 p.8" loading="lazy"><img src="img/M3-p10.jpg" alt="Misc 3 p.10" loading="lazy"><ul>
+<li>p.3：8-char tabs、≤3 levels、switch/case 對齊、一行一條 instruction。p.4：80 columns。</li>
+<li>p.5：non-function block 嘅 <code>{</code> 同行；function 嘅 <code>{</code> 另起一行。p.6：if/switch/case/for/do/while 後加空格；sizeof/typeof 唔加；<code>char *ptr</code>。</li>
+<li>p.7：binary／ternary operator 兩邊加空格；unary、++／-- 唔加；<code>.</code>、<code>-&gt;</code> 唔加。p.8：local 變數短（i、tmp），global 變數用 lower_case_with_underscore，唔用 camelCase／Hungarian。</li>
+<li>p.10：action function（open、close）return -Exxx／0；predicate（is_file）return 0／non-zero；計算結果嘅唔使跟。</li></ul></div></details>
+<span class="lab eg">例子：Demo Task 10（bash 實測）</span>
+<pre><code>#!/bin/bash
+if test -f $1; then
+  echo "lines: `wc -l &lt; $1`"
+  for ((i = 0; i &lt; $2; i = i + 1)); do printf "*"; done
+  echo
+else
+  echo "$1 does not exist"
+fi
+$ bash t10.sh a.c 5      →  lines: 3  /  *****
+$ bash t10.sh nofile 3   →  nofile does not exist</code></pre>
+<span class="lab trap">易錯</span><ul><li><code>sort</code> 預設唔刪重複；要 <code>-u</code>。</li><li><code>wc -l file</code> 會印埋檔名；<code>wc -l &lt; file</code> 只印數字。</li></ul>
+</div>
+
+<h2 id="demo">三、完整示範：2025 B.3（15 分）</h2>
+<details class="shot paper"><summary>原卷：2025 B.2、B.3.1（Page 5 of 45）</summary><div><img src="img/pp25-B2B3.jpg" alt="2025 B.2 B.3.1" loading="lazy"></div></details>
+<details class="shot paper"><summary>原卷：2025 B.3.1 hint、B.3.2–B.3.4（Page 6 of 45）</summary><div><img src="img/pp25-B3b.jpg" alt="2025 B.3.2-3.4" loading="lazy"></div></details>
+<h4>題目逐句睇</h4>
+<ul class="read">
+<li><b>B.3.1</b>「use the grep command to find all C-style words … start with letter 'v' in all files in the current directory and its descendant directories」→ grep + 遞迴（-r）+ 起點 <code>.</code>；個字要以 v 開頭。</li>
+<li>「use the extended regular expression」→ <code>-E</code>。「Hint: identifier must start with an English letter or '_', followed by letters or digits or '_'」→ v 之後跟 <code>[a-zA-Z0-9_]*</code>。「≤35 characters」。</li>
+<li><b>B.3.2</b>「find the paths of all regular files with the postfix of .c in the directory tree starting from the current directory」→ <code>find . -type f -name "*.c"</code>，≤30。</li>
+<li><b>B.3.3</b>「also print … the contents of these files, one after another … a single line command that starts with cat」→ cat + 反引號包住 B.3.2 嘅 find，≤35。</li>
+<li><b>B.3.4</b>「first sort … dictionary order and eliminate all duplicated lines … exploit the sort command」→ <code>| sort -u</code>，≤47。</li></ul>
+<ol class="steps">
+<li><b>B.3.1</b>：<code>grep -rE "\bv[a-zA-Z0-9_]*" .</code>（29 字元）。<code>\b</code> 令 v 一定係字頭；之後 0 個或以上 identifier 字元。</li>
+<li><b>B.3.2</b>：<code>find . -type f -name "*.c"</code>（26）。</li>
+<li><b>B.3.3</b>：<code>cat `find . -type f -name "*.c"`</code>（32）。</li>
+<li><b>B.3.4</b>：<code>cat `find . -type f -name "*.c"` | sort -u</code>（42）。</li>
+<li>實測：喺 container 建咗 a.c、sub/deep/b.c、sub/notc.txt、一個叫 d.c 嘅目錄，四條指令輸出都符合預期（d.c 目錄冇被當檔案，dev_v 冇被當 v 開頭）。</li></ol>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>grep：-r 遞迴 + -E + \b + v[a-zA-Z0-9_]* + . ｜ find：. -type f -name "*.c" ｜ cat `find…` ｜ … | sort -u ｜ 逐條數字元。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>B.3.1 <code>grep -rE "\bv[a-zA-Z0-9_]*" .</code> &nbsp;(29 characters; add <code>-o</code> → <code>grep -rEo …</code> (30) to print only the matched words)</p>
+<p>B.3.2 <code>find . -type f -name "*.c"</code> &nbsp;(26)</p>
+<p>B.3.3 <code>cat `find . -type f -name "*.c"`</code> &nbsp;(32)</p>
+<p>B.3.4 <code>cat `find . -type f -name "*.c"` | sort -u</code> &nbsp;(42)</p></div>
+<div class="mark"><b>評分重點</b><ul><li>B.3.1：遞迴（-r／-R）、ERE（-E）、字頭（\b 或 \&lt;）、identifier 字元集、起點 .。冇官方答案；按卷尾 man page（有 -E、-e、-r、\b、\&lt;）寫。</li><li>B.3.2：-type f 同 -name 都要；pattern 加引號。</li><li>B.3.3：一定要反引號（或 $( )），唔係 pipe。</li><li>B.3.4：-u 刪重複；預設已經係字典序（要更穩陣可加 -d：<code>sort -du</code>，45 字元仍然合格）。</li></ul></div>
+</div></details>
+
+<h2 id="past">四、Past paper + Quiz 全答</h2>
+<h3 id="p25">2025 B.2.1（2 分）gcc</h3>
+<ul class="read"><li>「b2.c is stored in /home/cpslab/ and you are currently in this directory」→ 唔使寫 path。</li><li>「compile and link … to an executable file called b2, and store b2 in the current directory」→ <code>-o b2</code>。「most succinct … more than 15 characters will get 0 mark」。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>gcc + source + -o + 名。</div>
+<div class="full"><b>Answer</b><p><code>gcc b2.c -o b2</code> &nbsp;(14 characters; <code>gcc -o b2 b2.c</code> is equivalent)</p></div>
+<div class="mark"><b>評分重點</b>唔好加 <code>./</code> 或完整 path（會超字元）；冇 -o 會出 a.out ⇒ 錯。B.2.2（execvp 輸出）喺 <a href="P2-L2.html#demo">P2</a>。</div></div></details>
+
+<h3 id="p18">2018 Q3（10 分）Polling vs interrupt</h3>
+<details class="shot paper"><summary>原卷：2018 Q3</summary><div><img src="img/pp18-Q3.jpg" alt="2018 Q3" loading="lazy"></div></details>
+<ul class="read"><li>「major differences between polling vs interrupt-based device drivers」→ 至少比較 3 方面（點知 device 好咗、CPU 用量、複雜度／latency）。「Which approach is better in your opinion?」→ 要表態 + 理由 + 條件。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>Polling：CPU 不斷檢查 status register（busy wait）→ 簡單但浪費 CPU。Interrupt：device 準備好就發 IRQ → CPU 同 device 並行 → 要 handler、race condition 保護。一般 interrupt 好啲；事件好密／要極低延遲先 polling。</div>
+<div class="full"><b>完整英文答案</b>
+<ul><li><b>Detection</b>: In a polling driver, the CPU repeatedly reads the device status register in a loop to check whether the device is ready. In an interrupt-based driver, the device raises an interrupt request (IRQ) through the interrupt controller when it is ready, and the CPU jumps to the registered interrupt handler (registered with <code>request_irq</code>).</li>
+<li><b>CPU utilization</b>: Polling wastes CPU time in busy waiting and may lock up the system; with interrupts the CPU and the slow device work in parallel and the CPU can run other processes.</li>
+<li><b>Complexity</b>: Polling is simple and its timing is predictable. Interrupts need an interrupt handler, context switching, and protection against race conditions (e.g., spinlocks, atomic variables), so the driver is more complex.</li>
+<li><b>Latency/overhead</b>: For very frequent events, the overhead of handling many interrupts can exceed polling cost.</li></ul>
+<p><b>Opinion</b>: Interrupt-based drivers are generally better because most I/O devices are much slower than the CPU, so interrupts avoid wasting CPU cycles. Polling is better only when the device is very fast or events are extremely frequent, or in very simple systems.</p></div>
+<div class="mark"><b>評分重點</b>至少 3 個比較點 + 表態 + 理由。出處：L0 p.13–19、05-II p.25–26、04 p.18（busy wait）。舊老師題，原評分方式唔知。</div></div></details>
+
+<h3 id="quiz">Canvas Quiz 1（老師出嘅練習，優先度僅次 past paper）</h3>
+<p>以下係你之前貼嘅 Quiz 1 文字版入面同 P1 有關嘅題；其餘（Q2 pointer、Q4 file I/O、Q6 link、Q7 execvp）分別喺 <a href="P2-L2.html">P2</a>／<a href="P3-L3.html">P3</a>。</p>
+<p class="q">Quiz 1 Q1：邊種應用逼 OS 由 time-slicing 演變做 real-time OS？</p>
+<details class="ans"><summary>睇答案</summary><div><div class="k3"><b>🔑</b>Real-time = 嚴格 deadline ⇒ <b>Piloting airplanes</b>。</div><p>PowerPoint、上網、SSH、文書處理遲少少冇事；訓練 neural network 只求總時間短；只有駕駛飛機要每個 job 喺 deadline 前完成（L0 p.5：very strict response time requirements, every job has a strict deadline）。</p></div></details>
+<p class="q">Quiz 1 Q3：以下邊樣唔涉及 interrupt？（printf、fsync、process scheduling、strlen(s)）</p>
+<details class="ans"><summary>睇答案</summary><div><div class="k3"><b>🔑</b><b>strlen(s)</b>：純 user space 數 byte。</div><ul><li>printf → write system call（trap = software interrupt）+ terminal I/O。</li><li>fsync → 寫 disk，disk 完成會發 hardware interrupt。</li><li>Process scheduling → 靠 timer interrupt。</li></ul></div></details>
+<p class="q">Quiz 1 Q5：搵所有 .c 檔入面有 printf 嘅行？</p>
+<details class="ans"><summary>睇答案</summary><div><div class="k3"><b>🔑</b><code>grep 'printf' `find . -name '*.c'`</code>：反引號將 find 嘅結果變做 grep 嘅檔案參數。</div><p>用 <code>|</code> ⇒ grep 只喺檔名入面搵；用 <code>&lt;</code>／<code>&gt;</code> ⇒ 當咗 find／grep 係檔案名。（就係 Demo Task 13 + 2025 B.3.3 嘅組合。）</p></div></details>
+
+<h2 id="drill">五、Drill：預測指令題</h2>
+<p>全部喺 Linux container 實測過。先自己寫、數字元，再撳答案。</p>
+<div class="practice"><span class="src">Drill 1 · Demo Task 12 款（≤30 字元）</span><p>印出目前目錄樹入面所有 <code>.h</code> 檔嘅行數。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>wc -l `find . -name "*.h"`</code>（26 字元）。輸出每個檔案行數 + total。要只計 regular file：<code>wc -l `find . -type f -name "*.h"`</code>（34）。</p></div></details></div>
+<div class="practice"><span class="src">Drill 2 · Demo Task 13 款（≤40 字元）</span><p>喺所有 .c 檔入面搵 <code>printf</code>，同時印前後 2 行 context。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>grep -C 2 printf `find . -name "*.c"`</code>（37 字元）；或者 <code>grep -r -C 2 --include="*.c" printf .</code>（39）。</p></div></details></div>
+<div class="practice"><span class="src">Drill 3 · ERE（≤40 字元）</span><p>遞迴搵所有以 <code>#include</code> 開頭嘅行，再數有幾多行。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>grep -rE "^#include" . | wc -l</code>（30 字元）。<code>^</code> = 行頭。</p></div></details></div>
+<div class="practice"><span class="src">Drill 4 · ERE pattern</span><p>寫 grep -E pattern：C 嘅十六進制常數（0x 或 0X 開頭，之後至少一個 hex digit）。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>grep -rE "\b0[xX][0-9a-fA-F]+\b" .</code>：<code>+</code> = 至少一個。</p></div></details></div>
+<div class="practice"><span class="src">Drill 5 · Redirection + pipe（Demo Task 5）</span><p>將目前目錄 <code>ls -l</code> 嘅行數寫入 log3.txt；再將 who 嘅結果加喺 log.txt 尾。</p>
+<details class="ans"><summary>睇答案</summary><div><p><code>ls -l | wc -l &gt; log3.txt</code>；<code>who &gt;&gt; log.txt</code>。</p></div></details></div>
+<div class="practice"><span class="src">Drill 6 · Shell script（Demo Task 10）</span><p>寫 script：如果 $1 存在就印佢嘅行數，再印 $2 粒星；否則印 not exist。</p>
+<details class="ans"><summary>睇答案</summary><div><p>見第二部分卡 12 嘅 script（bash 實測：<code>bash t10.sh a.c 5</code> → <code>lines: 3</code> + <code>*****</code>）。</p></div></details></div>
+
+<h2 id="fill">六、填充</h2>
+<div class="practice fill"><span class="src">Fill 1 · 2025 B.2.1、B.3（照抄練手感）</span>
+<pre><code>B.2.1  [[gcc b2.c -o b2§gcc -o b2 b2.c]]
+B.3.1  grep [[-rE§-RE§-r -E§-R -E]] "\bv[a-zA-Z0-9_]*" .
+B.3.2  find . -type [[f]] -name [["*.c"§'*.c']]
+B.3.3  cat [[`find . -type f -name "*.c"`§$(find . -type f -name "*.c")]]
+B.3.4  cat `find . -type f -name "*.c"` | [[sort -u]]</code></pre>{{FILLBAR}}</div>
+<div class="practice fill"><span class="src">Fill 2 · 符號同 option</span>
+<pre><code>Append stdout to a file:            [[>>]]
+Take stdin from a file:             [[<]]
+Use output of a command as args:    [[``§`§$()]]
+Run in background:                  [[&]]
+grep: extended regex option         [[-E]]
+grep: recursive option              [[-r§-R]]
+grep: 2 lines of context            [[-C 2§-C2]]
+ERE: word boundary                  [[\b§\<]]
+ERE: one or more                    [[+]]
+find: regular file                  [[-type f]]
+sort: remove duplicates             [[-u]]</code></pre>{{FILLBAR}}</div>
+<div class="practice fill"><span class="src">Fill 3 · Interrupt 6 步（L0 p.19）</span>
+<pre><code>1. Set the system into [[kernel mode§kernel]]
+2. Determine the interrupt [[number]] (from PIC or instruction)
+3. Read the interrupt [[table]] entry   (memloc = iptr + 8 * intNum)
+4. Save the process state, especially the [[program counter§PC]], to the [[stack]]
+5. Save the [[error code]] to the stack (if it exists)
+6. Load the program counter with the value in the interrupt table → run the interrupt [[routine§handler]]</code></pre>{{FILLBAR}}</div>
+
+<h2 id="mcq">七、T/F + MC</h2>
+<p>解釋格式：答案 → 一句原因 → 逐個選項 ✓／✗ → 關鍵詞 → 易錯 → 變長題點答。</p>
+<h3>True／False（10 題）</h3>
+<div class="mcq" data-set="TF"><script type="application/json">{{INC:gen/p1_tf.json}}</script></div>
+<h3>Multiple choice（12 題）</h3>
+<div class="mcq" data-set="M"><script type="application/json">{{INC:gen/p1_mc.json}}</script></div>
+
+<h2 id="short">八、短答題</h2>
+<p class="q">S1. Describe the hardware handling of an interrupt (conventional IRQ).</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>每條 instruction 後檢查 IRQ → kernel mode → interrupt number → interrupt table（iptr + 8 × intNum）→ 存 PC 入 stack → 存 error code → PC = handler。</div>
+<div class="full"><b>完整英文答案</b><p>After each instruction, the CPU checks whether the IRQ pin voltage has been raised. If so: (1) it sets the system into kernel mode; (2) determines the interrupt number from the PIC or the instruction; (3) reads the corresponding interrupt table entry, whose address is computed from the base address in a special register (e.g., memloc = iptr + 8 * intNum); (4) saves the process state, particularly the program counter, to the stack; (5) saves the error code to the stack if it exists; (6) loads the program counter with the value stored in the interrupt table, so the CPU starts executing the interrupt routine. After the routine, the interrupted process is resumed.</p></div>
+<div class="mark"><b>評分重點</b>6 步次序 + 提到 resume。出處 L0 p.19。</div></div></details>
+
+<p class="q">S2. What is a system call? How is it typically implemented?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>Kernel 入口、包成 function、屬 OS API → trap → kernel routine → scheduling 返 user mode。</div>
+<div class="full"><b>完整英文答案</b><p>A system call is an entry point into the kernel, typically packaged as a function call as part of the OS API, through which user programs request kernel services (e.g., open, read, write, fork). Inside the function: (1) a software interrupt (trap) switches the CPU to kernel mode; (2) the kernel routine is executed; (3) the CPU switches back (via scheduling) to user mode and the user application resumes.</p></div>
+<div class="mark"><b>評分重點</b>定義 + 三步。出處 L1 p.9。</div></div></details>
+
+<p class="q">S3. Explain the Unix philosophy and give an example using a pipe.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>Modular、細工具一樣嘢、shell 組合（&gt; &gt;&gt; &lt; | ``）；<code>who | sort | lp</code>。</div>
+<div class="full"><b>完整英文答案</b><p>Unix follows a modular design: it provides a collection of simple tools, each with a limited, well-defined function, plus a file system and inter-process communication. The tools can be composed by the shell using redirection (&gt;, &gt;&gt;, &lt;), pipes (|) and command substitution (``) to accomplish complex tasks. For example, <code>who | sort | lp</code> passes the standard output of who as the standard input of sort and then lp, producing the same effect as one large program without new software development.</p></div>
+<div class="mark"><b>評分重點</b>Philosophy 3–4 點 + pipe 定義 + 例子。出處 L1 p.5、p.20。</div></div></details>
+
+<p class="q">S4. List four features of Unix and explain two of them.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><p>Features: portability, multiuser operation, multitask processing, hierarchical file system, powerful shell, pipes, networking, robustness. Portability: Unix is relatively hardware independent because device drivers and C interfaces encapsulate hardware specifics, making porting easy. Robustness: when an error occurs a Unix program does not abort; the system call returns an error value (negative int or NULL), the program checks it and can call perror() to print the reason to standard error.</p></div>
+<div class="mark"><b>評分重點</b>4 個名 + 2 個解釋。出處 L1 p.14–23。</div></div></details>
+
+<h2 id="faq">九、常見疑問</h2>
+<dl class="faq">
+<dt>B.3.1 要唔要加 -o？</dt><dd>題目話「find all C-style words」，加 <code>-o</code> 只印個字最貼題；唔加就印成行。卷尾 reference 冇列 -o，所以我主答案寫冇 -o 版本並註明加 -o 嘅寫法；兩個都喺 35 字元內。</dd>
+<dt>用 <code>-R</code> 定 <code>-r</code>？</dt><dd>兩個都遞迴；分別係 -R 會跟 symbolic link。Lab12 寫 -R，卷尾 man page 列 -r，兩個都得。</dd>
+<dt><code>\b</code> 同 <code>\&lt;</code> 有咩分別？</dt><dd><code>\&lt;</code> 只配字頭，<code>\b</code> 配字頭或字尾。放喺 pattern 開頭時效果一樣。</dd>
+<dt>可唔可以用 <code>$(…)</code> 代替反引號？</dt><dd>可以，效果一樣；但 B.3.3 有字元上限，反引號短 1 個字元。題目話 single line command starts with cat，兩個都符合。</dd>
+<dt>L0 Background 會唔會考長題？</dt><dd>過去卷只有 2018 Q3（polling vs interrupt）同 Quiz 1 MC。重點背 interrupt 6 步、OS 類型、system call 三步，足夠應付 MC／短答。</dd>
+</dl>

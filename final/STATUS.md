@@ -128,4 +128,10 @@
 - ✅ P5-L7-8.html：9 節、15 張概念卡、71 張截圖（img/）、18 題 past paper 全答、6 drill、6 fill（49 格）、12 T/F + 18 MC；390px／820px 冇爆版，KaTeX 0 error
 - 驗算：_src/verify/p5_verify.py、p5_drill.py、c/q6_2024.c
 - 原始檔：_src/parts/_p5/*.html → cat 合併成 parts/P5-L7-8.html；SVG 由 gen_fa.py 生成；MCQ 由 gen_p5_mcq.py 生成
-- 下一步：P1 → P2 → P3 → 升級 P4／P6 → index
+- ✅ P1-L1.html（2026-12-09）：12 張卡、47 張截圖（L0、L1、Demo、Misc 3、2025 man grep／find／sort）、2025 B.2.1／B.3 完整示範（指令全部實測）、2018 Q3、Quiz 1 Q1／Q3／Q5、6 drill、3 fill、10 T/F + 12 MC、4 短答
+- ✅ P2-L2.html（2026-12-09）：9 張卡、31 張 slide + 原卷截圖、2025 B.1 完整示範、B.2.2、Quiz 1 Q2／Q7（全部 gcc 實測：verify/c2/）、6 drill、2 fill、10 T/F + 10 MC、4 短答
+- ✅ P3-L3.html（2026-12-09）：10 張卡、30 張 slide + 6 張原卷、2018 Q1 完整示範、2018 Q2 pipe code、2017 Q1／Q3、2017s1 Q1／Q2、Quiz 1 Q4／Q6（計算用 verify/p3_verify.py；pipe／dup／link 實測）、4 drill、2 fill、10 T/F + 10 MC、4 短答
+- ✅ P4 升級（2026-12-09）：13 張卡加一分鐘重點 + 49 張 slide 截圖逐點解釋；2025 B.4、2024 Q1、2023 Q1 加原卷截圖 + 題目逐句睇 + 🔑／英文答案／評分重點；短答加完整英文答案；加 10 題 T/F（新格式）。腳本：_src/upgrade_p4.py、upgrade_p4b.py
+- ✅ P6 升級（2026-12-09）：14 張卡加一分鐘重點 + 41 張 slide 截圖；7 份真題加原卷截圖 + 🔑；短答加完整英文答案；10 題 T/F；新增 Drill 7（Lab12 預告：precedence／associativity 消 ambiguity）。腳本：_src/upgrade_p6.py
+- ✅ index 升級（2026-12-09）：新「點用」、2025 卷分數分佈圖、Lab12 預測（precedence 消 ambiguity）、Past paper 速查表（每題連去答案）、Lab 對應表、必背清單；所有頁之間嘅 anchor 連結已檢查
+- 🎉 全部 7 頁完成。之後：溫書時問概念、貼手寫答案改分（唔好一次過俾答案）

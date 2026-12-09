@@ -1,0 +1,126 @@
+
+<h2 id="notes">二、筆記：由零講起</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>OS = user 同 hardware 中間人：令 hardware 易用、管理資源、用得有效率。</li>
+<li>OS 係 <b>event driven</b>：hardware interrupt（外部設備，任何時候）同 software interrupt（trap／exception，同 CPU clock 同步）。</li>
+<li>Unix = kernel（privileged mode）+ shell + commands／utilities + files。User program 透過 <b>system call</b>（trap 入 kernel mode）攞 kernel 服務。</li>
+<li>Unix 哲學：細工具、每個做一樣嘢，用 shell 嘅 <code>&gt;</code> <code>&gt;&gt;</code> <code>&lt;</code> <code>|</code> <code>``</code> 砌埋一齊。</li></ul></div>
+
+<div class="concept" id="c1">
+<h3>1. OS 係咩？OS 類型、single vs multi-tasking</h3>
+<div class="one"><b>一句講完：</b>OS 係 user 同 hardware 之間嘅中間人；按運作方式分 batch、time-sharing、parallel、distributed、real-time；Unix 係 multitasking + multiuser。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>Batch</b>：一次交一大批工作，OS 決定次序，一個做完先到下一個。</li>
+<li><b>Time-sharing</b>：多個 user 共用一粒 CPU，輪流執行，似每人有自己 CPU。</li>
+<li><b>Parallel</b>：多粒 CPU 緊密連接（throughput、fault tolerance 好啲）；<b>Distributed</b>：多粒 CPU 經網絡鬆散連接。</li>
+<li><b>Real-time</b>：好嚴格嘅 response time，週期性 task，每個 job 有 deadline（Quiz 1 Q1：駕駛飛機）。</li>
+<li>Single tasking（MS-DOS）：簡單、少保安風險，但 CPU 用得差。Multitasking（Unix、Windows NT）：複雜、要保護 task 之間嘅 memory，但資源用得好、支援互動。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide L0 p.2–3：Definition；Runtime View of OS</summary><div><img src="img/L0-p02.jpg" alt="L0 p.2" loading="lazy"><img src="img/L0-p03.jpg" alt="L0 p.3" loading="lazy"><ul>
+<li>p.2：OS is an intermediary between a computer user and the hardware：make hardware convenient、manage resources、use hardware efficiently。</li>
+<li>p.3：由上而下：User(s) → user level（OS user tools、interpreter、browser、office、compiler、assembler/linker）→ OS 同 user layer libraries → <b>Operating Systems Kernel</b> → Hardware。紅字標 OS 嘅部分。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.4–5：Types of OSs</summary><div><img src="img/L0-p04.jpg" alt="L0 p.4" loading="lazy"><img src="img/L0-p05.jpg" alt="L0 p.5" loading="lazy"><ul>
+<li>p.4：Batch（single CPU、back-to-back single tasking）；Time-sharing（multiple users、many terminals、感覺有多粒 dedicated CPU）。</li>
+<li>p.5：Parallel（closely coupled）、Distributed（loosely coupled via networking）、Real-time（very strict response time、periodic tasks、每個 job 有 strict deadline）。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.6–7：Single tasking vs Multitasking</summary><div><img src="img/L0-p06.jpg" alt="L0 p.6" loading="lazy"><img src="img/L0-p07.jpg" alt="L0 p.7" loading="lazy"><ul>
+<li>Single：每個 task 一開始就做到尾冇人打斷；易實作、少 security risk；<b>poor utilization</b>；例子 MS-DOS。</li>
+<li>Multi：very complex、serious security issues（點樣保護共用 memory）；much higher utilization；支援互動；例子 Unix、Windows NT。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.12：Protection and Security</summary><div><img src="img/L0-p12.jpg" alt="L0 p.12" loading="lazy"><ul><li>OS 要保護自己（reserved memory 只有 OS 用得），亦可能要保護 user 之間。</li></ul></div></details>
+<span class="lab pic">圖解：Runtime 分層</span>
+<div class="mflow"><div class="mfcol"><div class="fb">User(s)</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb hl2">User level：shell、compiler、browser…</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb hl2">OS + user layer libraries</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb ac2">OS kernel</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb">Hardware</div></div></div>
+<span class="lab trap">易錯</span><ul><li>Time-sharing ≠ real-time：前者求公平輪流，後者求準時。</li><li>Multitasking 嘅缺點係 complex + security，唔係 utilization 差。</li></ul>
+</div>
+
+<div class="concept" id="c2">
+<h3>2. Interrupt：點樣處理、interrupt table、PIC／IRQ</h3>
+<div class="one"><b>一句講完：</b>設備或者程式發出 interrupt，CPU 每執行完一條 instruction 就檢查；有就轉 kernel mode，用 interrupt number 查 interrupt table 搵 handler，保存 PC 等狀態入 stack，跳去 handler，做完再返嚟繼續。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>兩類：<b>hardware interrupt</b>（外部 hardware、任何時候）；<b>software interrupt</b>（又叫 exception、trap；由 software 觸發，同 CPU clock 同步）。</li>
+<li>Interrupt table：一個大 array，每格係 handler 嘅 address；Intel 0–255；固定大小所以易計：<code>memloc = iptr + 8 * intNum</code>。</li>
+<li>PIC（Programmable Interrupt Controller）經 IRQ 線（或 bus 上嘅 virtual IRQ）連 I/O device；PIC 再連 CPU。</li>
+<li><b>6 步</b>：① 轉 kernel mode ② 攞 interrupt number ③ 讀 interrupt table entry ④ 保存 process state（特別係 PC）入 stack ⑤ 保存 error code（如有）⑥ 將 table 入面嘅值載入 PC，開始行 handler。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide L0 p.13–15：Interrupts、philosophy、interrupt table</summary><div><img src="img/L0-p13.jpg" alt="L0 p.13" loading="lazy"><img src="img/L0-p14.jpg" alt="L0 p.14" loading="lazy"><img src="img/L0-p15.jpg" alt="L0 p.15" loading="lazy"><ul>
+<li>p.13：Modern OSs are event driven；兩種 events：Hardware Interrupts、Software Interrupts（aka Exceptions, Traps）。</li>
+<li>p.14：用 interrupt table + 特別 hardware 改變 CPU 執行；處理完 CPU 可以 resume 被打斷嘅 process。</li>
+<li>p.15：table = addresses array；每個 interrupt 有 number（Intel 0–255）；用 number 做 index 搵 routine。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.16–17：PIC、IRQ architecture</summary><div><img src="img/L0-p16.jpg" alt="L0 p.16" loading="lazy"><img src="img/L0-p17.jpg" alt="L0 p.17" loading="lazy"><ul>
+<li>p.16：CPU ⇔ PIC ⇔ I/O devices；⇔ 可以係 dedicated wire（IRQ）或者 bus 上嘅 message（virtual IRQ）。</li>
+<li>p.17：CPU 同 PIC 之間有 INTR 線，PIC 連住幾個 I/O device，全部掛喺 bus 上。</li></ul></div></details>
+<details class="shot"><summary>Slide L0 p.19：Hardware Handling of Interrupts（6 步）</summary><div><img src="img/L0-p19.jpg" alt="L0 p.19" loading="lazy"><ul>
+<li>每條 instruction 執行完，CPU 檢查 IRQ pin 電壓有冇升高；有就做 1–6 步（見上面一分鐘重點）。</li>
+<li>第 3 步：special register 存 interrupt table 嘅 base address，例如 <code>memloc = iptr + 8 * intNum</code>。</li></ul></div></details>
+<details class="shot"><summary>Slide 05-II p.25–26：Interrupts in Linux driver；race condition</summary><div><img src="img/L05b-p25.jpg" alt="05-II p.25" loading="lazy"><img src="img/L05b-p26.jpg" alt="05-II p.26" loading="lazy"><ul>
+<li>p.25：設備好慢，用 interrupt 令 device 同 CPU 可以並行；Linux 用 <code>request_irq(irq, handler, flags, dev_name, dev_id)</code> 註冊 handler。</li>
+<li>p.26：Interrupt 隨時發生 ⇒ race condition；保護方法：spinlock、circular buffer、atomic lock variable；driver 唔好用 semaphore（會 sleep，interrupt context 唔可以 sleep）。</li></ul></div></details>
+<span class="lab pic">圖解：6 步</span>
+<div class="mflow"><div class="mfcol"><div class="fb ac2">① kernel mode</div><div class="fb">② 攞 int number（PIC／instruction）</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb hl2">③ 查 interrupt table<br>iptr + 8 × intNum</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb">④ 存 PC 等 state 入 stack</div><div class="fb">⑤ 存 error code</div></div><div class="mfarr"></div><div class="mfcol"><div class="fb ac2">⑥ PC = handler address → 行 handler → resume</div></div></div>
+<span class="lab trap">易錯</span><ul><li>Trap／exception 係 <b>software</b> interrupt（例如 system call），唔係 hardware。</li><li>Quiz 1 Q3：<code>strlen(s)</code> 純 user space 計算，<b>唔涉及</b> interrupt；printf（write → I/O）、fsync、scheduling（timer）都涉及。</li></ul>
+</div>
+
+<div class="concept" id="c3">
+<h3>3. Polling vs interrupt-based（2018 Q3）</h3>
+<div class="one"><b>一句講完：</b>Polling = CPU 不斷主動問設備「好未」；interrupt = 設備好咗先通知 CPU，CPU 期間可以做其他嘢。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Polling：簡單、反應可預測，但浪費 CPU（busy wait）；04 p.18 提醒 busy wait 可能 lock up 成個系統。</li>
+<li>Interrupt：CPU 同 device 並行（05-II p.25），效率高，但要處理 race condition、context switch overhead。</li>
+<li>結論：一般慢 I/O 用 interrupt 較好；如果事件好頻密／延遲極短，polling 可能更好。</li></ul></div>
+<span class="lab pic">圖解</span>
+<div class="grid2"><div class="fb"><b>Polling</b><br>while (!ready) ; ← CPU 一直問<br>read data</div><div class="fb hl2"><b>Interrupt</b><br>CPU 做其他嘢…<br>device 好咗 → IRQ → handler 讀 data</div></div>
+<span class="lab trap">易錯</span><ul><li>唔好答「interrupt 一定好」：題目問 your opinion，要講條件（I/O 慢、事件稀疏 ⇒ interrupt）。</li></ul>
+</div>
+
+<div class="concept" id="c4">
+<h3>4. 點解要 OS／VM／middleware（Historical perspective）</h3>
+<div class="one"><b>一句講完：</b>App 直接寫喺 hardware 上面又複雜又唔靈活；OS API 遮住 hardware 差異；VM／middleware（例如 Java VM）再遮住 OS 差異。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>直接 hardware：要識晒低層細節（complexity），hardware 一換 app 就要改（inflexibility）。</li><li>OS API 唔變 ⇒ hardware 可以換。設計矛盾：盡用 hardware features vs 平台獨立 + 簡單 API。</li><li>VM API 唔變 ⇒ OS 同 hardware 都可以換。</li></ul></div>
+<details class="shot"><summary>Slide L0 p.22–23、p.25：Historical Perspective</summary><div><img src="img/L0-p22.jpg" alt="L0 p.22" loading="lazy"><img src="img/L0-p23.jpg" alt="L0 p.23" loading="lazy"><img src="img/L0-p25.jpg" alt="L0 p.25" loading="lazy"><ul>
+<li>p.22：Applications 直接喺 Hardware 上：Problems = Complexity、Inflexibility。</li><li>p.23：加 OS：OS API 遮 hardware heterogeneity；design goal conflict。</li><li>p.25：三部機 Hardware1/2/3、OS1 Unix／OS2 MacOS／OS3 Windows，上面都係 VM1（Java VM）⇒ app 唔使改。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>VM 遮 <b>OS</b> 差異；OS 遮 <b>hardware</b> 差異。</li></ul>
+</div>
+
+<div class="concept" id="c5">
+<h3>5. Unix 由咩組成：kernel、shell、commands、files</h3>
+<div class="one"><b>一句講完：</b>Kernel 係核心（privileged mode，管 process、memory、file、device…）；shell 係解釋指令嘅 user-level 程式；commands／utilities 係 250+ 個工具；檔案組織成一棵樹。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Unix 哲學：modular design、細工具各做一樣、file system、IPC、用 shell 嘅 <code>&gt; &gt;&gt; &lt; | ``</code> 組合。</li>
+<li>Kernel 職責：process scheduling／management、IPC、memory、file、network stack、date/time、accounting、security、device management、interrupt／exception handling。</li>
+<li>Shell：C shell、Bourne shell、Korn shell；Linux 常用 bash（Bourne 系）。Commands 唔係 kernel 一部分，但係 OS 一部分。</li>
+<li>1973 年 v4 用 C 重寫 ⇒ portable；POSIX 統一 Unix API。Linux 嚴格嚟講係 Unix-like（由零寫），但符合 POSIX。</li></ul></div>
+<details class="shot"><summary>Slide L1 p.5–6：Unix Philosophy；What makes up Unix</summary><div><img src="img/L1-p05.jpg" alt="L1 p.5" loading="lazy"><img src="img/L1-p06.jpg" alt="L1 p.6" loading="lazy"><ul>
+<li>p.5：Modular design；collection of simple tools；file system；IPC；tools 可以用 &gt;、&gt;&gt;、&lt;、|、`` 組合。</li>
+<li>p.6：同心圓：Hardware → Kernel（kernel mode）→ Shell、ls、vi、gcc…（user mode）。右邊解釋 kernel 同 shell。</li></ul></div></details>
+<details class="shot"><summary>Slide L1 p.8：Unix Kernel 職責</summary><div><img src="img/L1-p08.jpg" alt="L1 p.8" loading="lazy"><ul><li>Kernel 喺 privileged mode 行（full access）；列咗 10 項 main duties。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Shell 係 <b>user level</b> application，唔係 kernel。</li></ul>
+</div>
+
+<div class="concept" id="c6">
+<h3>6. System call 同 Unix 架構圖</h3>
+<div class="one"><b>一句講完：</b>System call 係 kernel 嘅入口（包成 function）：裏面用 software interrupt（trap）轉 kernel mode → 行 kernel routine → 經 scheduling 返 user mode。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>三步：① trap 轉 kernel mode ② execute kernel routines ③ switch back（via scheduling）to user mode。</li>
+<li>架構（L1 p.10）：User Program／Other Libraries → System Call Interface →（kernel）File Subsystem、Buffer Cache、Process Management（IPC、Scheduling、Memory Management）→ Device Drivers（Character、Block、Network）→ Hardware Control → Hardware。</li>
+<li>Device driver 將 hardware 包起，令 kernel 其他部分同 user level 唔使理 hardware（L1 p.13）。</li></ul></div>
+<details class="shot"><summary>Slide L1 p.9–10、p.13：System calls；Unix 架構</summary><div><img src="img/L1-p09.jpg" alt="L1 p.9" loading="lazy"><img src="img/L1-p10.jpg" alt="L1 p.10" loading="lazy"><img src="img/L1-p13.jpg" alt="L1 p.13" loading="lazy"><ul>
+<li>p.9：system call = entry point into the kernel，typically packaged as a function call，屬 OS API；三步實作。</li>
+<li>p.10：虛線分 User Level／Kernel Level／Hardware Level；user program 除咗 system call 仲可以 call 其他 library。</li>
+<li>p.13：同一幅圖，重點標 Device Drivers：encapsulate the hardware，提供 hardware independency。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li>Library function（例如 <code>strlen</code>）唔一定係 system call；<code>printf</code> 最終會 call <code>write</code>（system call）。</li></ul>
+</div>
+
+<div class="concept" id="c7">
+<h3>7. Unix 嘅 8 個 features</h3>
+<div class="one"><b>一句講完：</b>Portability、multiuser、multitasking、hierarchical file system、powerful shell、pipes、networking、robustness。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>Portable</b>：device driver 同 C interface 包住 hardware 細節。<b>Multiuser + multitask</b>：多 user 同時多 task（MS-DOS／舊 Windows 得 multitask 冇 multiuser）；支援 background processing（<code>&amp;</code>）。</li>
+<li><b>Hierarchical FS</b>：root directory 開始嘅樹。<b>Shell</b>：redirection、wildcard 處理一組檔案、shell script（可參數化）、有變數同 control flow。</li>
+<li><b>Pipe</b>：前一個 command 嘅 stdout 直接做下一個嘅 stdin，例如 <code>who | sort | lp</code>；效果等於一個大程式，唔使寫新 software。</li>
+<li><b>Networking</b>：TCP/IP + socket 抽象。<b>Robust</b>：出錯唔 abort，返 error value（int 負數／pointer NULL），用 <code>perror()</code> 印原因。</li></ul></div>
+<details class="shot"><summary>Slide L1 p.14、p.19–20：Features；Shell；Pipe</summary><div><img src="img/L1-p14.jpg" alt="L1 p.14" loading="lazy"><img src="img/L1-p19.jpg" alt="L1 p.19" loading="lazy"><img src="img/L1-p20.jpg" alt="L1 p.20" loading="lazy"><ul>
+<li>p.14：8 個 features 列表。</li><li>p.19：Redirection 例子 <code>ls &gt; myfiles</code>；一個 command 處理一組檔案；shell script；shell 可以當 programming language（string 變數、branching、iteration）。</li>
+<li>p.20：pipe 例子 <code>who | sort</code>、<code>who | sort | lp</code>；好處：組合細程式、唔使開發新 software。</li></ul></div></details>
+<details class="shot"><summary>Slide L1 p.22–23：Unix is robust（perror）</summary><div><img src="img/L1-p22.jpg" alt="L1 p.22" loading="lazy"><img src="img/L1-p23.jpg" alt="L1 p.23" loading="lazy"><ul>
+<li>p.22：error 時 return 負數（int）或 NULL（pointer），由程式自己檢查；<code>perror()</code> 輸出到 standard error。</li>
+<li>p.23：<code>if ((fd = open("my.file", O_RDONLY)) == -1) perror("Unsuccessful open of my.file");</code> → 印 <code>Unsuccessful open of my.file: No such file or directory</code>。</li></ul></div></details>
+<span class="lab trap">易錯</span><ul><li><code>perror</code> 寫去 <b>stderr</b>（唔係 stdout），會喺你個 message 後面加 「: 原因」。</li></ul>
+</div>

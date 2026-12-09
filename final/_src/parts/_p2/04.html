@@ -1,0 +1,37 @@
+
+<h2 id="mcq">七、T/F + MC</h2>
+<p>解釋格式：答案 → 一句原因 → 逐個選項 ✓／✗ → 關鍵詞 → 易錯 → 變長題點答。</p>
+<h3>True／False（10 題）</h3>
+<div class="mcq" data-set="TF"><script type="application/json">{{INC:gen/p2_tf.json}}</script></div>
+<h3>Multiple choice（10 題）</h3>
+<div class="mcq" data-set="M"><script type="application/json">{{INC:gen/p2_mc.json}}</script></div>
+
+<h2 id="short">八、短答題</h2>
+<p class="q">S1. Explain what happens when a process calls fork(). How do the parent and child distinguish themselves?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>Trap 入 kernel → 開新 memory + kernel 結構 → 複製 image（改 PID、PPID）→ 入 Ready → 兩邊都由 fork 之後繼續；child 收 0，parent 收 child PID。</div>
+<div class="full"><b>完整英文答案</b><p>fork() traps into the kernel, which allocates a new chunk of memory and kernel data structure, copies the parent's process image and kernel data structure into the new process with needed modifications (e.g., PID, PPID), adds the new process to the set of ready processes, and returns control to both processes. Both continue at the instruction after fork() in separate memory spaces. fork() returns 0 to the child and the child's PID to the parent (or -1 on failure), so the program uses the return value to make the parent and child execute different code.</p></div>
+<div class="mark"><b>評分重點</b>4 個 kernel 步驟 + return 值 + separate memory。出處 L2 p.21、p.25。</div></div></details>
+
+<p class="q">S2. What is the difference between a zombie and an orphan process?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><p>A zombie is a child process that has terminated but whose parent has not yet called wait(); its process image is released but its kernel management information (e.g., task struct) remains. An orphan is a child process whose parent terminated first without waiting for it; it keeps running without its original parent, which is poor practice because the user may not know it is still running (e.g., stuck in an infinite loop after logout).</p></div>
+<div class="mark"><b>評分重點</b>兩個定義 + 點出「死嘅係邊個」。出處 L2 p.30、p.40。</div></div></details>
+
+<p class="q">S3. Describe the exec family and the meaning of l, v, p, e. Why is fork usually combined with exec?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><p>The exec family (execl, execlp, execle, execv, execvp, execvpe) overlays the calling process with a new executable and its arguments and starts its main(); on success it never returns, and the PID is unchanged. l: arguments are passed as a NULL-terminated list; v: arguments are passed as an array (vector); p: the file name is searched in the PATH environment variable; e: an array of environment variables is passed explicitly. Since fork() only copies the calling process, the traditional way to run a different program is fork-exec: the child calls exec to run the new program while the parent continues its own code (and usually calls wait()).</p></div>
+<div class="mark"><b>評分重點</b>overlay + never returns + 4 字母 + fork-exec。出處 L2 p.33、p.37。</div></div></details>
+
+<p class="q">S4. List the steps to create a daemon process.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="full"><b>完整英文答案</b><ol><li>fork(); the parent exits so the child runs in the background.</li><li>The child calls umask(0) to reset the file mode mask.</li><li>It calls setsid() to create a new session and detach from the controlling terminal.</li><li>It changes the working directory with chdir().</li><li>It closes STDIN_FILENO, STDOUT_FILENO and STDERR_FILENO.</li><li>It runs an infinite loop doing its routine task (e.g., appending to daemon_output.txt every 3 seconds).</li></ol></div>
+<div class="mark"><b>評分重點</b>順序 + setsid。出處 L2 p.45（Demo Task 12）。</div></div></details>
+
+<h2 id="faq">九、常見疑問</h2>
+<dl class="faq">
+<dt>Global 初始化做 0 嘅變數係 data 定 bss？</dt><dd>初始化為 0 或者冇初始化嘅 global／static 通常放 bss（data segment 嘅一部分）；初始化做非 0 放 data。考試寫「data segment（global/static area），not the stack」就夠。</dd>
+<dt>fork 係咪真係即刻複製晒 memory？</dt><dd>概念上係複製；Linux 實作用 copy-on-write（L2 p.14），寫嘅時候先真正複製。效果一樣：兩邊互不影響。</dd>
+<dt>wait(&amp;status) 同 waitpid 有咩分別？</dt><dd>wait 等任何一個 child；waitpid 可以指定 PID。Slides 只用 wait。</dd>
+<dt>點解 B.2.2 冇 <code>./</code>？</dt><dd>有可能係出題時已假設 PATH 包括目前目錄，或者係陷阱。題目話 suppose no exception happens，主答案寫 /home/cpslab，可以補一句 PATH 嘅 assumption。</dd>
+</dl>

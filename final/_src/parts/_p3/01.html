@@ -1,0 +1,29 @@
+<h1>P3 · L3 Unix File System（i-node、directory、link、fd、redirection、pipe）</h1>
+<p class="sub">舊卷每年 30–40 分（2017、2018、2017s1）；Wang 卷 2025 Part A（缺頁）可能考 · Quiz 1 Q4、Q6 · 對應 03-Unix-File-System（Demo Task 1–9）、Lab3 · 計算用 verify/p3_verify.py、程式用 gcc 實測（verify/c3/）</p>
+<ul class="toc">
+<li><a href="#exam">一、點考</a></li><li><a href="#notes">二、筆記：由零講起（10 張卡）</a></li>
+<li><a href="#demo">三、完整示範：2018 Q1 i-node 表</a></li><li><a href="#past">四、Past paper + Quiz 全答</a></li>
+<li><a href="#drill">五、Drill</a></li><li><a href="#fill">六、填充</a></li>
+<li><a href="#mcq">七、T/F + MC</a></li><li><a href="#short">八、短答題</a></li><li><a href="#faq">九、常見疑問</a></li></ul>
+
+<h2 id="exam">一、點考</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>i-node 計算</b>（三份舊卷都有）：每個 block 有幾多個 pointer = block size ÷ pointer size；最大檔案 = block size ×（direct 數 + single × p + double × p² + triple × p³）。</li>
+<li><b>Offset → 邊個 block</b>：block index = offset ÷ block size（向下取整）；頭幾個係 direct，之後減去 direct 數再喺 indirect block 入面數。</li>
+<li><b>Directory</b> = 一張 &lt;name, i-number&gt; 表（叫 link），一定有 <code>.</code> 同 <code>..</code>；路徑解析 = i-node → data block → 下一個 i-node…</li>
+<li><b>fd → SFT → i-node 表</b>；redirection = 改 fd table 嗰格指去另一個 SFT entry（dup）；pipe：fd[0] 讀、fd[1] 寫。</li>
+<li>Hard link 同一個 i-node；symbolic link 係新 i-node 記住個「名」。</li></ul></div>
+<div class="tw"><table class="stack"><tr><th>卷</th><th>題</th><th>考咩</th><th>分</th><th>位置</th></tr>
+<tr><td>2018</td><td>Q1</td><td>2 direct + 2 single；最大檔案；offset／count → pointer 表</td><td>20</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2018</td><td>Q2</td><td>Parent／child 雙向通訊 code（pipe）</td><td>10</td><td><a href="#p18">四</a></td></tr>
+<tr><td>2017</td><td>Q1</td><td>A0、B0…E0 變數版最大檔案公式</td><td>20</td><td><a href="#p17">四</a></td></tr>
+<tr><td>2017</td><td>Q3</td><td><code>ls &gt; my_temp</code> 之後畫 fd／SFT／i-node 表</td><td>10</td><td><a href="#p17">四</a></td></tr>
+<tr><td>2017s1</td><td>Q1</td><td>SFS：read_t(offset, count) 讀邊啲 data block</td><td>15</td><td><a href="#p17s1">四</a></td></tr>
+<tr><td>2017s1</td><td>Q2</td><td>目錄 data block 內容；路徑解析 i-node／block 次序</td><td>15</td><td><a href="#p17s1">四</a></td></tr>
+<tr><td>Quiz 1</td><td>Q4、Q6</td><td>File I/O buffer；hard／symbolic link + mv</td><td>—</td><td><a href="#quiz">四</a></td></tr></table></div>
+<h3>答題步驟（block 計算）</h3>
+<ol class="steps">
+<li>寫低 block size B（bytes）、pointer size s ⇒ p = B ÷ s pointers／block。</li>
+<li>Byte 範圍：offset … offset + count − 1（offset 0 = 第 1 個 byte）。</li>
+<li>Block index：⌊offset ÷ B⌋ 至 ⌊(offset+count−1) ÷ B⌋。</li>
+<li>Index &lt; direct 數 ⇒ direct pointer；否則 k = index − direct 數，第 ⌊k ÷ p⌋+1 個 single indirect，入面第 (k mod p)+1 個 pointer。</li></ol>
