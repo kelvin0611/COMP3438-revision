@@ -1,0 +1,65 @@
+
+<h2 id="fill">六、填充／互動填表</h2>
+<p>打完撳「對答案」。集合請由細到大、用逗號分隔（例如 <code>1,2,3</code>），空白會自動忽略。</p>
+
+<div class="practice fill"><span class="src">Fill 1 · Compiler phases（07 p.12、p.21、p.23）</span>
+<pre><code>Source program
+  → 1. [[lexical analyzer§lexical analysis§lexical]]      output: tokens
+  → 2. [[syntax analyzer§parser§syntax analysis§syntax]]  output: parse tree
+  → 3. [[semantic analyzer§semantic analysis§semantic]]   e.g. type checking
+  → 4. [[intermediate code generator§intermediate code generation§intermediate code]]
+  → 5. [[code optimizer§code optimization§optimizer]]
+  → 6. [[code generator§code generation]]
+Target program
+Shared by all phases: [[symbol table§symbol-table manager§symbol table manager]] and error handler
+Front end = phases 1 to [[4]];  back end = phases 5 and 6
+Tool for phase 1: [[lex§flex§lex, flex]];  tool for phase 2: [[yacc§bison§yacc, bison]]</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 2 · NFA → DFA 算法（08-III p.34）</span>
+<pre><code>T0 = [[ε-closure(s0)§e-closure(s0)§epsilon-closure(s0)]];  Dstates = {T0}, T0 unmarked
+for each unmarked state T in Dstates:
+    mark T
+    for each input symbol a:
+        U = ε-closure( [[move(T,a)§move(T, a)]] )
+        if U is not in Dstates then add U as an [[unmarked]] state to Dstates
+        Dtran(T, a) = [[U]]
+U is an accepting state of D iff U includes any [[accepting]] state of N
+An NFA with N states gives a DFA with at most [[2^N§2^n§2N]] states</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 3 · 2017 Q6 subset 表（NFA = (a|b)*a 嘅 Thompson 版，見第四部分）</span>
+<pre><code>A = ε-closure(0)          = { [[0,1,2,4,7]] }
+move(A, a) = { [[3,8]] }    ⇒ ε-closure = { [[1,2,3,4,6,7,8]] } = B
+move(A, b) = { [[5]] }      ⇒ ε-closure = { [[1,2,4,5,6,7]] }   = C
+Dtran(B, a) = [[B]]    Dtran(B, b) = [[C]]
+Dtran(C, a) = [[B]]    Dtran(C, b) = [[C]]
+Accepting DFA state(s): [[B]]</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 4 · 2025 C.1.2 表（自己再做一次）</span>
+<pre><code>ε-closure                       a      b
+→  A = { [[1,2,3]] }            [[B]]    [[C]]
+◎  B = { [[1,2,3,4,5,6]] }      [[B]]    [[B]]
+◎  C = { [[1,2,3,5,6]] }        [[B]]    [[C]]</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 5 · TAC 同 optimization（Misc 3 p.15–22）</span>
+<pre><code>x + y * z   ⇒   t1 = [[y * z§y*z]]
+                t2 = [[x + t1§x+t1]]
+TAC address kinds: name, constant, compiler-generated [[temporary§temporaries]]
+t6 = 4*i ... t7 = 4*i   → reuse t6:              [[common subexpression elimination§CSE§common sub-expression elimination]]
+a = t; ... use a → use t:                        [[copy propagation]]
+if (debug) ... where debug == FALSE → delete:     [[dead code elimination§dead-code elimination]]
+replace 3 * 4 by 12 at compile time:             [[constant folding]]
+while (i &lt; limit*2.5) → t = limit*2.5 before loop: [[code motion§loop-invariant code motion]]</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 6 · RE 快答（Σ = {a, b} 除非另外講）</span>
+<pre><code>Identifier (L letters, D digits):              [[L(L|D)*]]
+Even number of a's:                             [[b*(ab*ab*)*§(b*ab*a)*b*]]
+Exactly three b's:                              [[a*ba*ba*ba*]]
+Begin with aa and end with ab:                  [[aab|aa(a|b)*ab§aa(a|b)*ab|aab]]
+Even number of a's followed by one b:           [[(aa)*b]]
+Binary integer, optional sign, no leading 0:    [[(+|-|ε)(0|1(0|1)*)§(+|-)?(0|1(0|1)*)]]</code></pre>
+{{FILLBAR}}</div>

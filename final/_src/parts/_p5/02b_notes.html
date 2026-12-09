@@ -1,0 +1,215 @@
+
+<!-- ============ Card 8 ============ -->
+<div class="concept" id="c8">
+<h3>8. Finite automaton（二）：DFA、table implementation、模擬 DFA</h3>
+<div class="one"><b>一句講完：</b>DFA 係 NFA 嘅特例：每個 state 每個 input <b>只有一條</b> transition，而且<b>冇 ε</b>；所以可以用一張表 + 一個 while loop 直接實作。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>NFA：易由 RE 生成，但難實作（要同時追幾個 state）。DFA：易生成亦易認（recognize）。</li>
+<li>Table-driven：<code>s := move(s, c)</code> 一路做到 eof，最後 s ∈ F 就答 yes。</li>
+<li>Misc 3 p.27 + lecture <code>dfa.c</code>：用 switch-case 模擬認 <b>ab*</b> 嘅 DFA，'f' = failure state。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.17–18：DFA 定義；NFA vs DFA</summary><div><img src="img/L08c-p17.jpg" alt="08-III p.17 DFA" loading="lazy"><img src="img/L08c-p18.jpg" alt="08-III p.18 NFA vs DFA (a|b)*abb" loading="lazy"><ul>
+<li>p.17：DFA = One transition per input per state + No ε-transitions。圖中 NFA 0 讀 a 有兩條路、仲有 ε，DFA 版打晒交叉。</li>
+<li>p.18：NFA 可能去幾個 state 之一；DFA 只去一個決定咗嘅 state；NFA 冇 input 都可以因 ε 郁，DFA 唔會。上圖 NFA 同下圖 DFA 都認 (a|b)*abb。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.19：Table implementation of DFA</summary><div><img src="img/L08c-p19.jpg" alt="08-III p.19 DFA table" loading="lazy"><ul>
+<li>DFA S、T、U（U accepting）。表：S 讀 a→T、b→U；T 讀 a→T、b→U；U 讀 a→T、b→U。</li>
+<li>即係：最後一個字係 b 就 accept。驗證：aaaa ✗、bbb ✓、abababb ✓、aaaaaab ✓、babaaaa ✗、bbbbbba ✗。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.20：Algorithm: Simulating a DFA</summary><div><img src="img/L08c-p20.jpg" alt="08-III p.20 simulate DFA" loading="lazy"><ul>
+<li><code>s := s0; c := nextchar; while c ≠ eof do s := move(s,c); c := nextchar; end; if s ∈ F return "yes" else "no"</code>。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.27：Simulating DFA（ab*）</summary><div><img src="img/M3-p27.jpg" alt="Misc 3 p.27 DFA ab*" loading="lazy"><ul>
+<li>State 0 讀 a → 1（accepting）；1 讀 b 留喺 1。其他情況去 failure。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+{{INC:svg/dfaabstar.svg}}
+<span class="lab eg">例子：dfa.c 核心（lecture 檔案，已用 gcc 跑過）</span>
+<pre><code>char cur_state = '0';            /* '0', '1' success, 'f' failure */
+while (input != '\0') {
+    switch (cur_state) {
+    case '0': cur_state = (input == 'a') ? '1' : 'f'; break;
+    case '1': cur_state = (input == 'b') ? '1' : 'f'; break;
+    case 'f': cur_state = 'f'; break;
+    }
+    input = buf[++i];
+}
+printf(cur_state == '1' ? "success!\n" : "failure!\n");</code></pre>
+<p>輸入 <code>abbb</code> → success；<code>ba</code> → failure；<code>a</code> → success（b* 可以 0 個）。</p>
+<span class="lab trap">易錯</span>
+<ul><li>DFA 可以「冇 transition」（例如 'f' 嘅情況）——慣例係補一個 dead state（slide 叫 <b>DUMP</b>），唔補都唔算錯，但要講明 ∅。</li></ul>
+</div>
+
+<!-- ============ Card 9 ============ -->
+<div class="concept" id="c9">
+<h3>9. RE → NFA（一）：08-III 嘅簡化規則（逐層拆）</h3>
+<div class="one"><b>一句講完：</b>將成條 RE 寫喺一條箭咀上，然後逐層拆：AB 拆做兩條串住嘅箭咀；A|B 拆做兩條平行箭咀；A* 拆做 ε 入一個有 A 自環嘅 state 再 ε 出。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>(a) <b>AB</b>：i —A→ k —B→ j。</li>
+<li>(b) <b>A|B</b>：i 到 j 兩條箭咀，一條 A，一條 B。</li>
+<li>(c) <b>A*</b>：i —ε→ k，k 自環 A，k —ε→ j。</li>
+<li>拆到每條箭咀只剩一個字元為止。呢個方法畫出嚟嘅 NFA 細過 Thompson。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.22：RE → NFA 基本規則</summary><div><img src="img/L08c-p22.jpg" alt="08-III p.22 elementary rules" loading="lazy"><ul>
+<li>(a) AB：中間加一個 state k。(b) A|B：兩條平行邊。(c) A*：i、k、j 三個 state，k 有 A 自環，兩邊用 ε 連。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.24：例子 (ab)*(a*|b*)(ba)*</summary><div><img src="img/L08c-p24.jpg" alt="08-III p.24 example" loading="lazy"><ul>
+<li>第 1 步：一條箭咀寫成條 RE。第 2 步：按 concat 拆做三段 (ab)*、a*|b*、(ba)*。</li>
+<li>第 3 步：每段用 (c)/(b) 拆。最後：0 —ε→ 1（1↔2 行 a、b 即 (ab)*）—ε→ 3 → {4 自環 a、5 自環 b} → 6 —ε→ 7（7↔8 行 b、a 即 (ba)*）—ε→ 9（accepting）。</li></ul></div></details>
+<span class="lab pic">圖解：三條規則</span>
+<div class="grid2"><div><b>(a) AB</b>{{INC:svg/ruleAB.svg}}</div><div><b>(b) A|B</b>{{INC:svg/ruleAorB.svg}}</div></div>
+<b>(c) A*</b>{{INC:svg/ruleAstar.svg}}
+<span class="lab eg">例子：b(a|b)*bab（2017s1 Q4）</span>
+<p>拆：b ·(a|b)*· b · a · b → 0 —b→ 1，1 用 (c) 變 1 —ε→ 2（2 自環 a、b）—ε→ 3，3 —b→ 4 —a→ 5 —b→ 6（accepting）。考試可以再簡化：將 ε 收埋，1 自環 a,b，再 1 —b→ … 見第四部分。</p>
+<span class="lab trap">易錯</span>
+<ul><li>A* 一定要有入口 ε 同出口 ε（或者等價嘅簡化）；直接喺 i 自環 A 再接 B，會令「AB 之後再 A」都被接受（例如 a*b 變錯）。</li></ul>
+</div>
+
+<!-- ============ Card 10 ============ -->
+<div class="concept" id="c10">
+<h3>10. RE → NFA（二）：Thompson's construction</h3>
+<div class="one"><b>一句講完：</b>Thompson 每個 sub-expression 都砌一個「一個 start、一個 accepting」嘅小 NFA，再用 ε 駁埋：| 開叉再匯合，串連將前一個嘅 accepting 同後一個嘅 start 合併，* 加返轉頭同略過嘅 ε。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>ε：i —ε→ f。a：i —a→ f。</li>
+<li>s|t：新 start 用 ε 去 N(s)、N(t) 嘅 start；兩個 accepting 用 ε 去新 accepting。</li>
+<li>st：N(s) 嘅 accepting <b>同</b> N(t) 嘅 start 合併。</li>
+<li>s*：新 i —ε→ N(s)，N(s) 尾 —ε→ N(s) 頭（重複），N(s) 尾 —ε→ f，仲有 i —ε→ f（0 次）。</li>
+<li>Lecture 例子 (a|b)*abb 出到 0–10 共 11 個 state（同 2017 Q6、slide p.35 一樣）。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.41：Thompson's construction 算法</summary><div><img src="img/L08c-p41.jpg" alt="08-III p.41 Thompson" loading="lazy"><ul>
+<li>Input：RE r；Output：NFA N 接受 L(r)。</li>
+<li>Rule 1 ε、Rule 2 a；Rule 3 四個情況：a) s|t、b) st（The accepting state of s and the start state of t are merged）、c) s*、d) (s) 就係 N(s) 本身。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.46：例子 (a|b)*abb 嘅砌法</summary><div><img src="img/L08c-p46.jpg" alt="08-III p.46 Thompson example" loading="lazy"><ul>
+<li>先砌 a（2→3）、b（4→5）；再砌 a|b（1→{2,4}，{3,5}→6）；再加 * 變 (a|b)*（0→1、6→1、6→7、0→7）。</li>
+<li>之後串 a、b、b 就得到 7 —a→ 8 —b→ 9 —b→ 10（slide p.35 嗰部）。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<div class="grid2"><div><b>ε</b>{{INC:svg/thEps.svg}}</div><div><b>a</b>{{INC:svg/thA.svg}}</div></div>
+{{INC:svg/thOr.svg}}
+{{INC:svg/thCat.svg}}
+{{INC:svg/thStar.svg}}
+<span class="lab trap">易錯</span>
+<ul><li>Thompson 嘅 s* 有 <b>兩條</b> 額外 ε：返轉頭（N(s) 尾→頭）同略過（i→f）。漏咗略過 ⇒ 唔接受 ε。</li>
+<li>考試冇指定方法就兩種都得；指定「without ε-transitions」就唔可以用 Thompson。</li></ul>
+</div>
+
+<!-- ============ Card 11 ============ -->
+<div class="concept" id="c11">
+<h3>11. NFA → DFA：ε-closure、move、subset construction</h3>
+<div class="one"><b>一句講完：</b>DFA 嘅每個 state 代表「NFA 而家可能身處嘅一組 state」；由 ε-closure(start) 開始，對每個 input 計 ε-closure(move(T, a))，有新集合就加，直到冇新為止。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>ε-closure(s)</b> = s 自己 + 只行 ε 可以去到嘅所有 state（處理「冇 ε」要求）。</li>
+<li><b>move(T, a)</b> = T 入面任何 state 讀一個 a 可以去嘅 state（處理「一個 input 一條路」要求）。</li>
+<li>U = ε-closure(move(T, a))；U 未出現過就加入 Dstates；Dtran[T, a] = U。</li>
+<li><b>U 包含任何 NFA accepting state ⇒ U 係 DFA accepting state。</b></li>
+<li>2025 表格式：<code>ε-closure | a | b</code>，起始 → ，accepting ◎。Slide 表格式：<code>I | I_a | I_b</code>。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.33：NFA to DFA 兩個要求</summary><div><img src="img/L08c-p33.jpg" alt="08-III p.33 two requirements" loading="lazy"><ul>
+<li>ε-closure(s)：所有由 s 行 ε 可以到嘅 state → 滿足 DFA「冇 ε」。</li>
+<li>將「一個 state 讀一個 symbol 可以去嘅所有 state」當做一個 state → 滿足 DFA「每個 input 一條路」。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.34：NFA → DFA Conversion Algorithm</summary><div><img src="img/L08c-p34.jpg" alt="08-III p.34 algorithm" loading="lazy"><ul>
+<li>T0 = ε-closure(s0)，unmarked；Dstates = {T0}。</li>
+<li>For 每個 unmarked T：mark T；for 每個 input a：U = ε-closure(move(T, a))；U 唔喺 Dstates 就加入（unmarked）；Dtran(T, a) = U。</li>
+<li>旁註：T0／U 包含 N 嘅 accepting state ⇒ 係 D 嘅 accepting state。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.26、p.27、p.30：(ab)*(a*|b*)(ba)* 嘅表 → 改名 → DFA 圖</summary><div><img src="img/L08c-p26.jpg" alt="08-III p.26 I Ia Ib table" loading="lazy"><img src="img/L08c-p27.jpg" alt="08-III p.27 renamed" loading="lazy"><img src="img/L08c-p30.jpg" alt="08-III p.30 DFA graph" loading="lazy"><ul>
+<li>p.26：I 欄第一行 → ◎{0,1,3,4,5,6,7,9}（包含 9 所以 ◎）；I_a = {2,4,6,7,9}；I_b = {5,6,7,8,9}；…最後 {8} 冇 ◎。（我用程式跑過，7 個集合同 slide 完全一樣。）</li>
+<li>p.27：將集合改名 0–6：→◎0、◎1…◎5、6（{8}）。</li>
+<li>p.30：照表畫 DFA：0 a→1、b→2；1 a→3、b→4；…</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.32：00*|11*（T1、T2、T3、DUMP）</summary><div><img src="img/L08c-p32.jpg" alt="08-III p.32 DUMP example" loading="lazy"><ul>
+<li>T1 = ε-closure(s1) = {s1, s2, s3}；ε-closure(move(T1,0)) = {s4} = T2；ε-closure(move(T1,1)) = {s5} = T3。</li>
+<li>move(T2,1)、move(T3,0) 冇嘢 ⇒ <b>DUMP</b>（dead state），DUMP 讀 0、1 都留喺 DUMP。</li>
+<li>紅字：An accepting state is a state containing at least one accepting state of the NFA。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.37：(a|b)*abb → T1…T5 + transition table</summary><div><img src="img/L08c-p37.jpg" alt="08-III p.37 T1-T5" loading="lazy"><ul>
+<li>T1 = ε-closure(0) = {0,1,2,4,7}；move(T1,a) = {3,8} → T2 = {1,2,3,4,6,7,8}；move(T1,b) = {5} → T3 = {1,2,4,5,6,7}。</li>
+<li>T2 讀 b → {5,9} → T4；T4 讀 b → {5,10} → T5（含 10 ⇒ accepting，紅色）。</li>
+<li>Transition table：T1 a→T2 b→T3；T2 a→T2 b→T4；T3 a→T2 b→T3；T4 a→T2 b→T5；T5 a→T2 b→T3。</li></ul></div></details>
+<span class="lab pic">圖解：流程</span>
+<div class="mflow"><div class="mfcol"><div class="mfh">① 起點</div><div class="fb hl2">A = ε-closure(s₀)</div><div class="fb">寫第一行，加 →</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">② 每格</div><div class="fb">move(T, a)：行一步 a</div><div class="fb hl2">再 ε-closure：行晒 ε</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">③ 新集合？</div><div class="fb">未見過 ⇒ 開新一行（B、C…）</div><div class="fb">見過 ⇒ 用返舊名</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">④ 收尾</div><div class="fb ac2">含 NFA accepting ⇒ ◎</div><div class="fb">∅ ⇒ dead state／留空</div></div></div>
+{{INC:svg/dfa0011.svg}}
+<span class="lab trap">易錯</span>
+<ul><li>先 move <b>再</b> ε-closure；唔好淨係 move 完就停（漏 ε 會少 state，accepting 判斷錯）。</li>
+<li>Start state 都要做 ε-closure：2025 題 A = {1,2,3}，唔係 {1}。</li>
+<li>ε-closure 包自己：ε-closure(4) 一定有 4。</li></ul>
+</div>
+
+<!-- ============ Card 12 ============ -->
+<div class="concept" id="c12">
+<h3>12. DFA 最多有幾多個 state？\(2^N\)</h3>
+<div class="one"><b>一句講完：</b>DFA 每個 state 係 NFA states 嘅一個子集；N 個元素有 \(2^N\) 個子集，所以 DFA 最多 \(2^N\) 個 state。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>上限唔代表一定咁多；實際通常少好多（只計 reachable 嘅子集）。</li><li>包埋 ∅（dead state）都喺 \(2^N\) 之內。</li></ul></div>
+<details class="shot"><summary>Slide 08-III p.38：States of DFA obtained from NFA</summary><div><img src="img/L08c-p38.jpg" alt="08-III p.38 2^N" loading="lazy"><ul>
+<li>NFA 任何時候可能喺好幾個 state；N 個 state 就係某個子集。</li><li>Given a set of N elements, it has \(2^N\) subsets ⇒ DFA 最多 \(2^N\) states。</li></ul></div></details>
+<span class="lab eg">例子</span><p>2025 NFA 有 6 個 state ⇒ 上限 \(2^6 = 64\)；實際只有 3 個（A、B、C）。</p>
+<span class="lab trap">易錯</span><ul><li>係 \(2^N\)，唔係 \(N^2\)。</li></ul>
+</div>
+
+<!-- ============ Card 13 ============ -->
+<div class="concept" id="c13">
+<h3>13. ε-NFA → 冇 ε 嘅 NFA（2024 Q11）<span class="tag t-know">slides 冇正式教</span></h3>
+<div class="one"><b>一句講完：</b>對每個 state q：新 transition δ'(q, a) = ε-closure(move(ε-closure(q), a))；如果 ε-closure(q) 包含 accepting state，q 都變 accepting；最後刪晒所有 ε 箭咀。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>同 subset construction 嘅計法一樣（都係 ε-closure + move），分別係：<b>state 數唔變</b>，結果仍然係 NFA（一格可以係集合）。</li>
+<li>三步：① 每個 state 計 ε-closure；② 每個 state、每個 input 計 δ'；③ 決定邊啲係 accepting。</li>
+<li>出處：08-III 只教 ε-closure 同 NFA→DFA；去 ε 係 2024（SAXENA 出題）嘅題型，方法係標準教科書做法。</li></ul></div>
+<span class="lab pic">圖解</span>
+<div class="grid2"><div>{{INC:svg/epsBefore.svg}}</div><div>{{INC:svg/epsAfter.svg}}</div></div>
+<span class="lab eg">例子</span><p>完整計法見 <a href="#p24">第四部分 2024 Q11</a>（已用程式驗算）。</p>
+<span class="lab trap">易錯</span><ul><li>Accepting 要睇 <b>ε-closure(q)</b>，唔係淨係睇 q 本身：2024 Q11 入面 q0、q1、q2 都因為可以 ε 去 q3 而變 accepting。</li></ul>
+</div>
+
+<!-- ============ Card 14 ============ -->
+<div class="concept" id="c14">
+<h3>14. Intermediate code：Three-Address Code（TAC）同 symbol table</h3>
+<div class="one"><b>一句講完：</b>TAC 每條 instruction 右邊最多一個 operator（x = y op z），長嘅 expression 要拆開用 compiler 生成嘅 temporary（t1、t2…）；每個名嘅資料（type、scope、storage）放喺 symbol table。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Address 三種：<b>name</b>（換成指去 symbol-table entry 嘅 pointer）、<b>constant</b>、<b>compiler-generated temporary</b>。</li>
+<li>Instruction 九種：x = y op z；x = op y；copy x = y；goto L；if x goto L／ifFalse x goto L；if x relop y goto L；param／call p, n；x = y[i]、x[i] = y；x = &amp;y、x = *y、*x = y。</li>
+<li>例：x + y * z ⇒ <code>t1 = y * z</code>、<code>t2 = x + t1</code>。</li>
+<li>Symbol table：lexer 遇到 ID 就入表；parser／semantic 加 type、scope；IR 生成時用 entry pointer 代替名；code gen 用 storage 決定 address。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Misc 3 p.15：TAC 嘅直覺</summary><div><img src="img/M3-p15.jpg" alt="Misc 3 p.15 TAC intuition" loading="lazy"><ul>
+<li>At most one operator on the right side；No build-up arithmetic expressions。</li><li>x + y * z → t1 = y * z；t2 = x + t1。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.16：Address 三種</summary><div><img src="img/M3-p16.jpg" alt="Misc 3 p.16 addresses" loading="lazy"><ul>
+<li>1. Name（換成 symbol-table entry 嘅 pointer）2. Constant 3. Compiler-generated temporary（對 optimization 特別有用）。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.17–18：Instruction 九種</summary><div><img src="img/M3-p17.jpg" alt="Misc 3 p.17 instructions 1-6" loading="lazy"><img src="img/M3-p18.jpg" alt="Misc 3 p.18 instructions 7-9" loading="lazy"><ul>
+<li>p.17：1 x = y op z；2 x = op y；3 copy（x = y）；4 unconditional jump；5 if x goto L／if False x goto L；6 if x relop y goto L（relop：&gt;、&lt;、&gt;=、&lt;=、==、!=）。</li>
+<li>p.18：7 param x1…param xn；call p, n（或 y = call p, n）；8 x = y[i]、x[i] = y；9 x = &amp;y、x = *y、*x = y。</li></ul></div></details>
+<span class="lab pic">圖解：tree → TAC</span>
+<figure class="fig"><svg viewBox="0 0 420 170" role="img" aria-label="tree to TAC" style="max-width:420px">
+<g class="ln"><line x1="90" y1="30" x2="50" y2="70"/><line x1="90" y1="30" x2="130" y2="70"/><line x1="130" y1="80" x2="95" y2="120"/><line x1="130" y1="80" x2="165" y2="120"/></g>
+<g font-size="13"><circle cx="90" cy="24" r="14" class="facc"/><text x="90" y="29" text-anchor="middle">+</text>
+<text x="50" y="85" text-anchor="middle">x</text><circle cx="130" cy="76" r="14" class="facc"/><text x="130" y="81" text-anchor="middle">*</text>
+<text x="95" y="135" text-anchor="middle">y</text><text x="165" y="135" text-anchor="middle">z</text></g>
+<rect x="230" y="40" width="180" height="76" rx="8" class="fmap"/>
+<text x="245" y="68" font-size="13" class="mono">t1 = y * z</text><text x="245" y="96" font-size="13" class="mono">t2 = x + t1</text>
+<text x="320" y="140" text-anchor="middle" font-size="11" class="small">由下而上：先做深嘅 *，結果交俾 +</text>
+</svg></figure>
+<span class="lab trap">易錯</span><ul><li>TAC 唔准 <code>t = x + y * z</code>（兩個 operator）。</li><li>Symbol table 唔係淨係 lexical 用：<b>all phases</b> 都 add／use。</li></ul>
+</div>
+
+<!-- ============ Card 15 ============ -->
+<div class="concept" id="c15">
+<h3>15. Code optimization 同 code generation（+ 2024 嘅 SSA、strength reduction 識認）</h3>
+<div class="one"><b>一句講完：</b>IR 一定有冗餘（為咗清楚同語言結構），所以 optimizer 用 CSE、copy propagation、dead code elimination、constant folding、code motion 去走冗餘；code generator 再處理 instruction 揀選、register allocation／assignment、evaluation order。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>Common subexpression elimination</b>：同一個式計兩次（4*i）⇒ 用返第一次結果。</li>
+<li><b>Copy propagation</b>：<code>a = t</code> 之後用 a 嘅地方直接用 t。</li>
+<li><b>Dead code elimination</b>：例如已知 debug == FALSE，<code>if (debug) print…</code> 刪走。</li>
+<li><b>Constant folding</b>：compile time 已知係常數就直接換做結果。</li>
+<li><b>Code motion</b>（= loop-invariant code motion）：loop 入面唔變嘅計算搬去 loop 前。</li>
+<li>Code generation 問題：input（IR + symbol table）、target（RISC：多 register、三 address；CISC：少 register、兩 address、多 addressing mode）、<b>register allocation（揀邊啲 variable 入 register）vs assignment（揀邊個 register）</b>、evaluation order；最優解係 <b>NP-complete</b>。</li>
+<li>識認級（slides 冇）：<b>strength reduction</b> = 用平啲嘅運算代替貴嘅（乘 → 加）；<b>SSA</b> = 每個 variable 只賦值一次（x1、x2…）。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Misc 3 p.19：Common subexpression elimination</summary><div><img src="img/M3-p19.jpg" alt="Misc 3 p.19 CSE" loading="lazy"><ul>
+<li>左邊 t6 = 4*i 同 t7 = 4*i 一樣；t8 = 4*j 同 t10 = 4*j 一樣。</li><li>右邊：刪走 t7、t10，用返 t6、t8（a[t6] = t9、a[t8] = x）。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.20：Copy propagation</summary><div><img src="img/M3-p20.jpg" alt="Misc 3 p.20 copy propagation" loading="lazy"><ul>
+<li>a = d + e、b = d + e、c = d + e ⇒ 先 t = d + e，之後 a = t、b = t、c = t。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.21–22：Dead code、constant folding、code motion</summary><div><img src="img/M3-p21.jpg" alt="Misc 3 p.21 dead code constant folding" loading="lazy"><img src="img/M3-p22.jpg" alt="Misc 3 p.22 code motion" loading="lazy"><ul>
+<li>p.21：3. Dead code（debug == FALSE ⇒ if (debug) print 刪走）；4. Constant folding（式嘅值係常數就換做常數）。</li>
+<li>p.22：5. Code motion：<code>while (i &lt; limit * 2.5)</code> ⇒ <code>t = limit * 2.5; while (i &lt; t)</code>。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.24–25：Issues related to code generation</summary><div><img src="img/M3-p24.jpg" alt="Misc 3 p.24 codegen issues 1-2" loading="lazy"><img src="img/M3-p25.jpg" alt="Misc 3 p.25 codegen issues 3-4" loading="lazy"><ul>
+<li>p.24：1. Input = IR + symbol table（IR 可以係 TAC、VM code、postfix、syntax tree）；2. Target program：RISC vs CISC。</li>
+<li>p.25：3. Register allocation（邊啲 variable 喺 register）vs register assignment（邊個 register），最優 = NP-complete；4. Evaluation order 影響要幾多 register，揀最好都係 NP-complete。</li></ul></div></details>
+<span class="lab pic">圖解：before／after</span>
+<div class="mflow"><div class="mfcol"><div class="mfh">Before</div><div class="fb">t6 = 4 * i<br>x = a[t6]<br><b>t7 = 4 * i</b><br>…<br>a[t7] = t9</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">CSE</div><div class="fb hl2">t6 = 4 * i<br>x = a[t6]<br>…<br>a[t6] = t9</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">Code motion</div><div class="fb ac2">t = limit*2.5<br>while (i &lt; t)</div></div></div>
+<span class="lab trap">易錯</span><ul><li>Register allocation（揀 variable）同 register assignment（揀 register）係兩件事。</li><li>2024 Q2：register allocation 屬 <b>code generation</b>；dataflow analysis 屬 <b>code optimization</b>。</li></ul>
+</div>

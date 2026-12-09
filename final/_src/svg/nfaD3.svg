@@ -1,0 +1,29 @@
+<figure class="fig"><div class="scroll"><svg viewBox="0 0 340 300" role="img" aria-label="Drill 3 嘅 NFA：2→0、4→0 都有 ε 返轉頭" style="max-width:340px">
+<defs><marker id="mnfaD3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<line x1="74.3" y1="140.9" x2="154.8" y2="89.7" class="arr" marker-end="url(#mnfaD3)"/>
+<text x="121.4" y="129.1" text-anchor="middle" font-size="13">ε</text>
+<line x1="74.3" y1="159.1" x2="154.8" y2="210.3" class="arr" marker-end="url(#mnfaD3)"/>
+<text x="108.6" y="199.1" text-anchor="middle" font-size="13">ε</text>
+<line x1="187.0" y1="80.0" x2="272.0" y2="80.0" class="arr" marker-end="url(#mnfaD3)"/>
+<text x="230.0" y="96.0" text-anchor="middle" font-size="13">a</text>
+<path d="M277.7 91.7 Q192.5 172.4 77.7 153.0" class="arr" marker-end="url(#mnfaD3)"/>
+<text x="186.4" y="156.3" text-anchor="middle" font-size="13">ε</text>
+<line x1="187.0" y1="220.0" x2="272.0" y2="220.0" class="arr" marker-end="url(#mnfaD3)"/>
+<text x="230.0" y="236.0" text-anchor="middle" font-size="13">b</text>
+<path d="M281.0 233.6 C260 282 320 282 299.0 233.6" class="arr" marker-end="url(#mnfaD3)"/>
+<text x="290" y="282" text-anchor="middle" font-size="13">a</text>
+<path d="M277.7 208.3 Q192.5 127.6 77.7 147.0" class="arr" marker-end="url(#mnfaD3)"/>
+<text x="186.4" y="151.7" text-anchor="middle" font-size="13">ε</text>
+<line x1="13" y1="150" x2="42" y2="150" class="arr" marker-end="url(#mnfaD3)"/><text x="11" y="144" font-size="11" class="small">start</text>
+<circle cx="60" cy="150" r="17" class="bx"/>
+<text x="60" y="154.5" text-anchor="middle" font-size="12" font-weight="600">0</text>
+<circle cx="170" cy="80" r="17" class="bx"/>
+<text x="170" y="84.5" text-anchor="middle" font-size="12" font-weight="600">1</text>
+<circle cx="290" cy="80" r="17" class="bx"/>
+<text x="290" y="84.5" text-anchor="middle" font-size="12" font-weight="600">2</text>
+<circle cx="170" cy="220" r="17" class="bx"/>
+<text x="170" y="224.5" text-anchor="middle" font-size="12" font-weight="600">3</text>
+<circle cx="290" cy="220" r="17" class="bx"/>
+<circle cx="290" cy="220" r="13" class="ln"/>
+<text x="290" y="224.5" text-anchor="middle" font-size="12" font-weight="600">4</text>
+</svg></div><figcaption>Drill 3 嘅 NFA：2→0、4→0 都有 ε 返轉頭</figcaption></figure>

@@ -123,3 +123,9 @@
 - Canvas Quiz 3（Lab11）未有，要 Kelvin 貼
 - Quiz 2 嘅 code 係 image.png，Kelvin 貼嘅文字版冇；fruit 題只知答案（peach、apple、orange、banana、pineapple、cherry）
 - 2025 B.2.2：用戶打 `b2`（冇 `./`）；如果 PATH 冇 `.` 就係 command not found，否則印 `/home/cpslab`。網站兩個都講
+
+## 2026-12-09 進度
+- ✅ P5-L7-8.html：9 節、15 張概念卡、71 張截圖（img/）、18 題 past paper 全答、6 drill、6 fill（49 格）、12 T/F + 18 MC；390px／820px 冇爆版，KaTeX 0 error
+- 驗算：_src/verify/p5_verify.py、p5_drill.py、c/q6_2024.c
+- 原始檔：_src/parts/_p5/*.html → cat 合併成 parts/P5-L7-8.html；SVG 由 gen_fa.py 生成；MCQ 由 gen_p5_mcq.py 生成
+- 下一步：P1 → P2 → P3 → 升級 P4／P6 → index

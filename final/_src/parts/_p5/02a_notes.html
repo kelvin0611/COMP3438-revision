@@ -1,0 +1,303 @@
+
+<h2 id="notes">二、筆記：由零講起</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Compiler = 將 source language 翻譯成 target language，仲會報錯。分 6 個 phase：lexical → syntax → semantic → intermediate code → optimization → code generation；symbol table 同 error handler 貫穿全部。</li>
+<li>Lexical analysis（第 1 個 phase）將一串字元切成 <b>tokens</b>。Token 嘅「樣」用 <b>regular expression（RE）</b>描述；要認出 token，就將 RE 變成 <b>finite automaton</b>。</li>
+<li>路線：RE →（Thompson／slide 規則）→ NFA →（subset construction）→ DFA → 寫 table-driven 程式。或者直接用 <b>Lex</b> 工具自動生成。</li>
+<li>NFA：一個 input 可以去幾個 state、可以有 ε。DFA：每個 state 每個 input 只有一條路、冇 ε。DFA 最多 \(2^N\) 個 state。</li></ul></div>
+
+<!-- ============ Card 1 ============ -->
+<div class="concept" id="c1">
+<h3>1. Compiler 係咩？Compile、interpret、hybrid</h3>
+<div class="one"><b>一句講完：</b>Compiler 喺<b>開發時</b>將成個 source program 一次過翻譯成另一種語言（通常係 machine code），同時報錯；interpreter 就喺<b>運行時</b>一邊讀一邊做。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Compilation（development-time translation）：C、C++。快（fast execution），但改完要重新 compile。</li>
+<li>Interpretation（runtime translation）：Perl、Shell commands。易 debug、machine independent，但有 execution overhead（慢）。</li>
+<li>Hybrid：Java 先 compile 做 byte code，再由 JVM interpret。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 07 p.9：Translation Mechanisms</summary><div><img src="img/L07-p09.jpg" alt="07 p.9 Translation mechanisms" loading="lazy"><ul>
+<li><b>Development time translation: Compilation</b> → 開發時翻譯：source 變 executable，例子 C、C++。</li>
+<li><b>Runtime translation: Interpretation</b> → 運行時一邊讀一邊執行，例子 Perl、Shell commands。</li>
+<li><b>Hybrid</b> → Java：compile 成 byte code，runtime 由 JVM interpret。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.10：Comparisons of Compiler／Interpreter</summary><div><img src="img/L07-p10.jpg" alt="07 p.10 compiler vs interpreter table" loading="lazy"><ul>
+<li>Overview 圖：compiler 將 source code 變 object code，之後 object code + data → results；interpreter 直接食 source code + data → results。</li>
+<li>Compiler 優點：<b>fast program execution</b>、fully exploit architecture features。缺點：要 pre-processing（先 compile）、complicated。</li>
+<li>Interpreter 優點：easy to debug、flexible to modify、<b>machine independent</b>。缺點：<b>execution overhead</b>。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.11：What is a compiler?</summary><div><img src="img/L07-p11.jpg" alt="07 p.11 definition of compiler" loading="lazy"><ul>
+<li>定義：software，將 <b>source language</b> 寫嘅 program 翻譯成 <b>target language</b> 嘅（通常等價嘅）program。</li>
+<li>仲會 <b>report errors (bugs)</b>：圖下面嘅 Error messages。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 420 170" role="img" aria-label="compile vs interpret" style="max-width:420px">
+<defs><marker id="c1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<text x="10" y="22" font-size="13" font-weight="700">Compile（C）</text>
+<rect x="10" y="32" width="80" height="34" rx="6" class="bx"/><text x="50" y="54" text-anchor="middle" font-size="12">source</text>
+<rect x="120" y="32" width="80" height="34" rx="6" class="facc"/><text x="160" y="54" text-anchor="middle" font-size="12">compiler</text>
+<rect x="230" y="32" width="80" height="34" rx="6" class="fmap"/><text x="270" y="54" text-anchor="middle" font-size="12">executable</text>
+<rect x="340" y="32" width="70" height="34" rx="6" class="bx"/><text x="375" y="54" text-anchor="middle" font-size="12">results</text>
+<line x1="90" y1="49" x2="118" y2="49" class="arr" marker-end="url(#c1a)"/><line x1="200" y1="49" x2="228" y2="49" class="arr" marker-end="url(#c1a)"/><line x1="310" y1="49" x2="338" y2="49" class="arr" marker-end="url(#c1a)"/>
+<text x="275" y="82" text-anchor="middle" font-size="11" class="small">+ data，運行時先入</text>
+<text x="10" y="112" font-size="13" font-weight="700">Interpret（Perl、shell）</text>
+<rect x="10" y="122" width="80" height="34" rx="6" class="bx"/><text x="50" y="144" text-anchor="middle" font-size="12">source</text>
+<rect x="150" y="122" width="110" height="34" rx="6" class="fshuf"/><text x="205" y="144" text-anchor="middle" font-size="12">interpreter</text>
+<rect x="340" y="122" width="70" height="34" rx="6" class="bx"/><text x="375" y="144" text-anchor="middle" font-size="12">results</text>
+<line x1="90" y1="139" x2="148" y2="139" class="arr" marker-end="url(#c1a)"/><line x1="260" y1="139" x2="338" y2="139" class="arr" marker-end="url(#c1a)"/>
+</svg><figcaption>橙 = 開發時翻譯一次；黃 = 每次運行都要翻譯（所以慢，但隨時改隨時跑）</figcaption></figure>
+<span class="lab trap">易錯</span>
+<ul><li>「Interpreter 係 machine independent」係 <b>advantage</b>；「execution overhead」係 disadvantage。MC 好鍾意調轉。</li>
+<li>Java 唔係純 compile 亦唔係純 interpret，係 <b>hybrid</b>。</li></ul>
+</div>
+
+<!-- ============ Card 2 ============ -->
+<div class="concept" id="c2">
+<h3>2. Compiler 嘅 6 個 phase（+ symbol table、error handler）</h3>
+<div class="one"><b>一句講完：</b>Source program 依次經過 lexical analyzer → syntax analyzer (parser) → semantic analyzer → intermediate code generator → code optimizer → code generator，變成 target program；symbol-table manager 同 error handler 同每個 phase 都有交流。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Lexical：字元 → <b>tokens</b>。Syntax：tokens → <b>parse／syntax tree</b>。Semantic：加意思（例如 <b>type checking</b>、int→real 轉換）。</li>
+<li>Intermediate code：生成 IR（例如 TAC），因為由 IR 生 machine code 容易啲。Optimization：令程式快啲、慳 memory／power。Code generation：生 target program。</li>
+<li><b>Front end</b> = 頭 4 個（lexical、syntax、semantic、intermediate code）；<b>back end</b> = optimizer + code generator。</li>
+<li><b>Phase</b> = 概念上嘅模組；<b>pass</b> = 掃過程式表示嘅次數（1-pass、2-pass…）。</li>
+<li>工具：lexical → <b>lex／flex</b>；syntax → <b>yacc／bison</b>。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 07 p.12：Phases of a Compilation</summary><div><img src="img/L07-p12.jpg" alt="07 p.12 phases" loading="lazy"><ul>
+<li>中間直行：Lexical Analyzer → Syntax Analyzer (Parser) → Semantic Analyzer → Intermediate Code Generator → Code Optimizer → Code Generator。</li>
+<li>左邊 <b>Symbol-table Manager</b>、右邊 <b>Error Handler</b>：兩個都連住每一個 phase。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.13：Lexical Analysis（position := initial + rate * 60）</summary><div><img src="img/L07-p13.jpg" alt="07 p.13 lexical analysis example" loading="lazy"><ul>
+<li>Token = <b>smallest element of a language</b>：一串字母可以係 keyword、一串數字係 number。</li>
+<li>表：position、initial、rate → <b>ID</b>；<code>:=</code>、<code>+</code>、<code>*</code> → <b>Operator</b>；60 → <b>NUM</b>。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.15：Syntax (Parse) Tree</summary><div><img src="img/L07-p15.jpg" alt="07 p.15 parse tree" loading="lazy"><ul>
+<li>每個 node 係一個 <b>operation</b>，children 係佢嘅 <b>arguments</b>。</li>
+<li>Evaluation <b>由下而上</b>：先 rate*60，再 initial + …，最後 := 賦值。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.16：Semantic Analysis</summary><div><img src="img/L07-p16.jpg" alt="07 p.16 semantic analysis inttoreal" loading="lazy"><ul>
+<li>Syntax analysis 認出「文法事件」；semantic analysis <b>處理</b>呢啲事件，例如 type checking。</li>
+<li>圖：60 係 integer 但 rate 係 real，所以加咗 <b>inttoreal</b> node。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.17：Intermediate Code Generation</summary><div><img src="img/L07-p17.jpg" alt="07 p.17 IR code" loading="lazy"><ul>
+<li>由 tree 生 IR：<code>temp1 := inttoreal(60)</code>、<code>temp2 := id3*temp1</code>、<code>temp3 := id2+temp2</code>、<code>id1 := temp3</code>。</li>
+<li>重點句：<b>Easier to generate machine code from IR code.</b></li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.18：Code Optimization</summary><div><img src="img/L07-p18.jpg" alt="07 p.18 optimization" loading="lazy"><ul>
+<li>4 行 IR 變 2 行：<code>temp1 := id3 * 60.0</code>、<code>id1 := id2 + temp1</code>。</li>
+<li>做咗咩：inttoreal(60) 喺 compile time 已經計到 = 60.0（constant folding）；temp3 呢個中間人刪走（copy propagation）。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.19：Code Generation</summary><div><img src="img/L07-p19.jpg" alt="07 p.19 machine code" loading="lazy"><ul>
+<li>將 optimized IR 變 machine code：MOVF id3,R2；MULF #60.0,R2；MOVF id2,R1；ADDF R2,R1；MOVF R1,id1。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.20：Symbol Table Management</summary><div><img src="img/L07-p20.jpg" alt="07 p.20 symbol table" loading="lazy"><ul>
+<li>收集同維護 <b>ID</b> 嘅資料：Storage（data／heap／stack）、Type、Scope（有效範圍）、Number（value）。</li>
+<li><b>Information is added and used by all phases.</b> Debugger 都會用。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.21–23：Front end／Back end、Phases vs Passes、Tools</summary><div><img src="img/L07-p21.jpg" alt="07 p.21 front end back end" loading="lazy"><img src="img/L07-p22.jpg" alt="07 p.22 phases vs passes" loading="lazy"><img src="img/L07-p23.jpg" alt="07 p.23 compiler tools" loading="lazy"><ul>
+<li>p.21：藍框上半（到 Intermediate Code Generator）= <b>Front End</b>；Code Optimizer + Code Generator = <b>Back End</b>。</li>
+<li>p.22：Passes = 掃過程式嘅次數（語言愈複雜 pass 愈多）；Phases = 概念上嘅 stage，唔一定完全分開。</li>
+<li>p.23：Lexical → lex, flex；Syntax → yacc, bison；其他 phase 冇列工具。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 430 330" role="img" aria-label="compiler phases" style="max-width:430px">
+<defs><marker id="c2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<text x="215" y="16" text-anchor="middle" font-size="12" class="small">position := initial + rate * 60</text>
+<g font-size="12">
+<rect x="120" y="24" width="190" height="30" rx="6" class="fmap"/><text x="215" y="44" text-anchor="middle">1 Lexical analyzer</text>
+<rect x="120" y="70" width="190" height="30" rx="6" class="fmap"/><text x="215" y="90" text-anchor="middle">2 Syntax analyzer (parser)</text>
+<rect x="120" y="116" width="190" height="30" rx="6" class="fmap"/><text x="215" y="136" text-anchor="middle">3 Semantic analyzer</text>
+<rect x="120" y="162" width="190" height="30" rx="6" class="fmap"/><text x="215" y="182" text-anchor="middle">4 Intermediate code gen</text>
+<rect x="120" y="208" width="190" height="30" rx="6" class="facc"/><text x="215" y="228" text-anchor="middle">5 Code optimizer</text>
+<rect x="120" y="254" width="190" height="30" rx="6" class="facc"/><text x="215" y="274" text-anchor="middle">6 Code generator</text>
+<rect x="4" y="140" width="92" height="40" rx="6" class="fshuf"/><text x="50" y="157" text-anchor="middle" font-size="11">Symbol-table</text><text x="50" y="171" text-anchor="middle" font-size="11">manager</text>
+<rect x="334" y="140" width="92" height="40" rx="6" class="fshuf"/><text x="380" y="164" text-anchor="middle" font-size="11">Error handler</text>
+</g>
+<g><line x1="215" y1="54" x2="215" y2="68" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="100" x2="215" y2="114" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="146" x2="215" y2="160" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="192" x2="215" y2="206" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="238" x2="215" y2="252" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="284" x2="215" y2="300" class="arr" marker-end="url(#c2a)"/></g>
+<text x="215" y="316" text-anchor="middle" font-size="12" class="small">target program（MOVF、MULF…）</text>
+<g class="dash"><line x1="96" y1="160" x2="120" y2="39"/><line x1="96" y1="160" x2="120" y2="269"/><line x1="334" y1="160" x2="310" y2="39"/><line x1="334" y1="160" x2="310" y2="269"/></g>
+<text x="318" y="64" font-size="11" class="small">tokens</text><text x="318" y="110" font-size="11" class="small">parse tree</text><text x="318" y="204" font-size="11" class="small">IR (TAC)</text>
+</svg><figcaption>藍 = front end，橙 = back end，黃 = 貫穿所有 phase（虛線只畫頭尾，實際每個 phase 都連）</figcaption></figure>
+<span class="lab eg">例子（同 slide 一樣）</span>
+<div class="tw"><table class="nostack"><tr><th>Phase</th><th>Output</th></tr>
+<tr><td>Lexical</td><td><code>id1 := id2 + id3 * 60</code>（ID、Operator、NUM）</td></tr>
+<tr><td>Syntax</td><td>Tree：<code>:=(id1, +(id2, *(id3, 60)))</code></td></tr>
+<tr><td>Semantic</td><td>60 包一層 <code>inttoreal</code></td></tr>
+<tr><td>IR</td><td>temp1 := inttoreal(60) … id1 := temp3</td></tr>
+<tr><td>Optimize</td><td>temp1 := id3 * 60.0；id1 := id2 + temp1</td></tr>
+<tr><td>Code gen</td><td>MOVF／MULF／ADDF</td></tr></table></div>
+<span class="lab trap">易錯</span>
+<ul><li>2024 Q2 配對：<b>register allocation → code generation</b>（唔係 optimization）；<b>dataflow analysis → code optimization</b>；<b>pushdown automata → syntax analysis</b>；<b>regular expression → lexical analysis</b>。</li>
+<li>Type checking 係 <b>semantic</b>，唔係 syntax。</li>
+<li>Symbol table 唔係一個 phase，係所有 phase 共用嘅資料結構。</li></ul>
+</div>
+
+<!-- ============ Card 3 ============ -->
+<div class="concept" id="c3">
+<h3>3. Lexical analysis：token、lexeme、pattern</h3>
+<div class="one"><b>一句講完：</b>Lexical analyzer 由左到右讀 source program 嘅字元，按 <b>pattern</b>（RE）切出 <b>lexeme</b>（實際嗰串字），再標返佢屬邊類 <b>token</b>，交俾 parser。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>Token</b> = 一個 syntactic category（好似英文嘅「名詞、動詞」）：identifier、keyword、number、operator…</li>
+<li><b>Lexeme</b> = input 入面真係出現嘅字串，例如 <code>abc1</code>。</li>
+<li><b>Pattern</b> = 描述 token 長咩樣嘅規則，用 RE 寫，例如「letter followed by letters and digits」。</li>
+<li>點解要 tokens：parser 靠 token 分類工作（keyword 同 identifier 處理唔同）。</li>
+<li>實作兩條路：① 用 <b>Lex</b> 工具；② RE → finite automaton，自己寫程式。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-I p.9：Lexical Analysis（input and output）</summary><div><img src="img/L08a-p09.jpg" alt="08-I p.9 input output" loading="lazy"><ul>
+<li>Source program 係一串字元：<code>if (i == j)\n\tz = 0;\nelse\n\tz = 1;</code>（連 \n、\t）。</li>
+<li>Lexical analyzer 輸出 token 表：keyword <code>if</code>、ID <code>i</code>、Operator <code>==</code>、ID <code>j</code>…</li>
+<li>定義：token 係 <b>a sequence of characters with a collective meaning</b>。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-I p.10–11：What is a token?／Expression 例子</summary><div><img src="img/L08a-p10.jpg" alt="08-I p.10 token" loading="lazy"><img src="img/L08a-p11.jpg" alt="08-I p.11 expression tokens" loading="lazy"><ul>
+<li>p.10：Identifier = letters and digits，starting with a letter；Integer = non-empty string of digits；Keyword = else、if…</li>
+<li>p.11：<code>((48*10) / 12)^3</code> → LP、LP、NUM 48、MPY、NUM 10、RP、DIV、NUM 12、RP、EXP、NUM 3、END $。留意每個 token 有 <b>TokenName + value</b>。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-I p.14 + 08-II p.5：點樣認 token；pattern／lexeme</summary><div><img src="img/L08a-p14.jpg" alt="08-I p.14 two methods" loading="lazy"><img src="img/L08b-p05.jpg" alt="08-II p.5 pattern lexeme" loading="lazy"><ul>
+<li>08-I p.14：第一步用 RE 寫 pattern；第二步兩個方法：<b>Method 1: Lex</b>、<b>Method 2: finite automata（自己寫程式）</b>。</li>
+<li>08-II p.5：<b>pattern</b> = 描述 token 形成嘅規則；<b>lexeme</b> = input 入面符合 pattern 嘅字元序列；配中就認出 token。例子：abc1、A1By 符合 identifier pattern；1A 唔符合。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 420 150" role="img" aria-label="lexer input output" style="max-width:420px">
+<defs><marker id="c3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<rect x="6" y="10" width="408" height="30" rx="6" class="bx"/><text x="210" y="30" text-anchor="middle" font-size="12" class="mono">i f ␣ ( i ␣ = = ␣ j ) \n \t z ␣ = ␣ 0 ;</text>
+<line x1="210" y1="42" x2="210" y2="62" class="arr" marker-end="url(#c3a)"/><text x="220" y="57" font-size="12">lexical analyzer（用 pattern 切）</text>
+<g font-size="12"><rect x="6" y="66" width="62" height="44" rx="6" class="fmap"/><text x="37" y="84" text-anchor="middle">keyword</text><text x="37" y="102" text-anchor="middle" class="mono">if</text>
+<rect x="74" y="66" width="50" height="44" rx="6" class="fmap"/><text x="99" y="84" text-anchor="middle">LP</text><text x="99" y="102" text-anchor="middle" class="mono">(</text>
+<rect x="130" y="66" width="50" height="44" rx="6" class="fmap"/><text x="155" y="84" text-anchor="middle">ID</text><text x="155" y="102" text-anchor="middle" class="mono">i</text>
+<rect x="186" y="66" width="62" height="44" rx="6" class="fmap"/><text x="217" y="84" text-anchor="middle">operator</text><text x="217" y="102" text-anchor="middle" class="mono">==</text>
+<rect x="254" y="66" width="50" height="44" rx="6" class="fmap"/><text x="279" y="84" text-anchor="middle">ID</text><text x="279" y="102" text-anchor="middle" class="mono">j</text>
+<rect x="310" y="66" width="104" height="44" rx="6" class="bx"/><text x="362" y="92" text-anchor="middle">…（空白丟走）</text></g>
+<text x="210" y="134" text-anchor="middle" font-size="12" class="small">上行 = token（類別），下行 = lexeme（實際字串）→ 交俾 parser</text>
+</svg><figcaption>Whitespace、\n、\t 唔會變 token（scan_tokens.l 第 6 條 rule 直接丟走）</figcaption></figure>
+<span class="lab trap">易錯</span>
+<ul><li>Token ≠ lexeme：<code>count</code> 係 lexeme，ID 係 token。</li>
+<li>Lexical analysis 輸出係 tokens（唔係 parse tree）；input 係字元（唔係 tokens）。</li></ul>
+</div>
+
+<!-- ============ Card 4 ============ -->
+<div class="concept" id="c4">
+<h3>4. Alphabet、string、language 同佢哋嘅運算</h3>
+<div class="one"><b>一句講完：</b>Alphabet Σ 係有限個符號；string 係由 Σ 砌成嘅有限序列；language 係一堆 string（Σ* 嘅子集），所以可以做 union、concatenation、Kleene closure、positive closure。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>ε = empty string，|ε| = 0。Σ* = 所有 string（包括 ε）。</li>
+<li>\(L \cup M\)（又寫 L|M、L+M）；\(LM\)（串連，好似乘數）；\(L^* = \bigcup_{i\ge0} L^i\)（0 次或以上）；\(L^+ = \bigcup_{i\ge1} L^i\)（1 次或以上）。</li>
+<li><b>優先次序：Kleene closure ≻ concatenation ≻ union</b>（好似 指數 ≻ 乘 ≻ 加）。</li>
+<li>∅、{ε}、Σ、Σ* 全部都係 language；∅ ≠ {ε}。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-II p.10：Operations on languages</summary><div><img src="img/L08b-p10.jpg" alt="08-II p.10 operations table" loading="lazy"><ul>
+<li>Union：\(L\cup M = \{s \mid s\in L \text{ or } s\in M\}\)，寫法 L∪M、L|M、L+M。</li>
+<li>Concatenation：\(LM = \{st \mid s\in L, t\in M\}\)，寫法 LM 或 L·M。</li>
+<li>Kleene closure \(L^*\)：i 由 0 開始（包 ε）；Positive closure \(L^+\)：i 由 1 開始。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.11：Precedence</summary><div><img src="img/L08b-p11.jpg" alt="08-II p.11 precedence" loading="lazy"><ul>
+<li>Kleene closure ≻ concatenation ≻ union，例子 \(\{1\}|\{2\}\{3\}^*\) = 1，或者 2 後面跟 0 個或以上 3。</li>
+<li>類比：exponentiation ≻ multiplication ≻ addition，即 \(1 + 2\times3^2\)。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.13：例子 L = {a, b}、M = {a, bb}</summary><div><img src="img/L08b-p13.jpg" alt="08-II p.13 examples" loading="lazy"><ul>
+<li>L∪M = {a, b, bb}（a 只寫一次，因為係 set）。</li>
+<li>LM = {aa, abb, ba, bbb}：L 每個 × M 每個，左邊嚟自 L。</li>
+<li>L* = {ε} ∪ {a,b} ∪ {aa,ab,ba,bb} ∪ …；L⁺ 同 L* 一樣但冇 {ε}。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.15：L = letters、D = digits</summary><div><img src="img/L08b-p15.jpg" alt="08-II p.15 letters digits" loading="lazy"><ul>
+<li>L∪D = letters 同 digits；LD = 一個 letter 跟一個 digit；L⁴ = 所有 4 個字母嘅 string。</li>
+<li><b>L(L|D)*</b> = letter 開頭，之後 letters／digits 任意 → 即係 identifier（2024 Q5 答案）。</li>
+<li>D⁺ = 一個或以上 digits。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 400 110" role="img" aria-label="precedence ladder" style="max-width:400px">
+<rect x="10" y="20" width="110" height="60" rx="8" class="facc"/><text x="65" y="46" text-anchor="middle" font-size="14" font-weight="700">*  ⁺</text><text x="65" y="66" text-anchor="middle" font-size="12">最先（closure）</text>
+<rect x="145" y="20" width="110" height="60" rx="8" class="fshuf"/><text x="200" y="46" text-anchor="middle" font-size="14" font-weight="700">串連 ab</text><text x="200" y="66" text-anchor="middle" font-size="12">第二</text>
+<rect x="280" y="20" width="110" height="60" rx="8" class="fmap"/><text x="335" y="46" text-anchor="middle" font-size="14" font-weight="700">|</text><text x="335" y="66" text-anchor="middle" font-size="12">最後（union）</text>
+<text x="200" y="102" text-anchor="middle" font-size="12" class="small">a|bc* 讀做 a | (b(c*))，唔係 (a|b)c*</text>
+</svg><figcaption>同數學 指數 ≻ 乘 ≻ 加 一樣</figcaption></figure>
+<span class="lab trap">易錯</span>
+<ul><li>\(L^*\) 一定包 ε；\(L^+\) 只會喺 L 本身有 ε 先包 ε。</li>
+<li><code>ab*</code> = a 跟 0 個或以上 b，唔係 (ab)*。</li></ul>
+</div>
+
+<!-- ============ Card 5 ============ -->
+<div class="concept" id="c5">
+<h3>5. Regular expression：定義、例子、regular definition、簡寫</h3>
+<div class="one"><b>一句講完：</b>RE 由三個基本件（ε、單一符號 a）用 union |、concatenation、Kleene star * 三種運算（加括號）砌出嚟；每個 RE r 代表一個 language L(r)，叫 regular set。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>定義：ε 係 RE → {ε}；a ∈ Σ 係 RE → {a}；r、s 係 RE ⇒ (r)|(s)、(r)(s)、(r)*、(r) 都係 RE。</li>
+<li><b>Regular definition</b>：俾 RE 改名，例如 <code>DIGIT → 0|1|…|9</code>、<code>ID → LETTER (LETTER|DIGIT)*</code>。</li>
+<li>簡寫：\(r^+ = rr^*\)、\(r? = r|\varepsilon\)、<code>[a-z]</code>、<code>[0-9]</code>。</li>
+<li>考試技巧：<b>邊界例子</b>試一試（空字串、最短嗰個、重疊位）。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-II p.16：Defining regular expressions</summary><div><img src="img/L08b-p16.jpg" alt="08-II p.16 RE definition" loading="lazy"><ul>
+<li>Rule 1：ε 係 RE，代表 {ε}。Rule 2：單一 symbol a 係 RE，代表 {a}。</li>
+<li>Rule 3：r、s 係 RE ⇒ (r)|(s) → L(r)∪L(s)；(r)(s) → L(r)L(s)；(r)* → (L(r))*；(r) → L(r)。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.18：Examples of regular expressions</summary><div><img src="img/L08b-p18.jpg" alt="08-II p.18 RE examples" loading="lazy"><ul>
+<li>a|b → {a, b}；(a|b)(a|b) → {aa, ab, ba, bb}，亦可寫 aa|ab|ba|bb。</li>
+<li>a* → {ε, a, aa, …}；(a|b)* → 所有 a、b string，亦可寫 <b>(a*b*)*</b>。</li>
+<li>a|a*b → 「a」或者「0 個或以上 a 再跟 b」。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.21、p.23：Pascal identifier、unsigned number</summary><div><img src="img/L08b-p21.jpg" alt="08-II p.21 identifier" loading="lazy"><img src="img/L08b-p23.jpg" alt="08-II p.23 unsigned number" loading="lazy"><ul>
+<li>ID → LETTER (LETTER | DIGIT)*。</li>
+<li>NUM → DIGITS OPTIONAL_FRAC OPTIONAL_EXP；OPTIONAL_FRAC → .DIGITS | ε；OPTIONAL_EXP → (E(+|−|ε)DIGITS) | ε。可配 5230、39.37、6.336E4、1.89E-4。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.25：Notation shorthands</summary><div><img src="img/L08b-p25.jpg" alt="08-II p.25 shorthands" loading="lazy"><ul>
+<li>右邊用簡寫重寫：DIGITS → [0-9]⁺；OPT_FRAC → (.DIGITS)?；OPT_EXP → (E(+|−)?DIGITS)?。</li></ul></div></details>
+<span class="lab pic">圖解：寫 RE 嘅積木</span>
+<div class="tw"><table class="nostack"><tr><th>想講</th><th>RE 積木</th><th>例子（Σ={a,b}）</th></tr>
+<tr><td>任何一個字元</td><td><code>(a|b)</code></td><td></td></tr>
+<tr><td>任何 string（包空）</td><td><code>(a|b)*</code></td><td></td></tr>
+<tr><td>某段可有可無</td><td><code>(x|ε)</code> 或 <code>x?</code></td><td><code>(+|-|ε)</code></td></tr>
+<tr><td>開頭 X 結尾 Y</td><td><code>X(a|b)*Y</code> + 重疊情況</td><td><code>aab|aa(a|b)*ab</code></td></tr>
+<tr><td>恰好 n 個 b</td><td><code>a*ba*b…a*</code></td><td><code>a*ba*ba*ba*</code></td></tr>
+<tr><td>偶數個 a</td><td><code>b*(ab*ab*)*</code></td><td>每圈食兩個 a</td></tr>
+<tr><td>包含子串 w</td><td><code>(a|b)*w(a|b)*</code></td><td></td></tr></table></div>
+<span class="lab trap">易錯</span>
+<ul><li>「aa 開頭、ab 結尾」：<code>aa(a|b)*ab</code> 漏咗 <b>aab</b>（aa 同 ab 共用中間個 a）。正確：<code>aab|aa(a|b)*ab</code>（已用程式窮舉驗證）。</li>
+<li>偶數個 a 包括 <b>0 個</b>，所以 b、bbb、ε 都要接受。</li>
+<li>2025 題目要「mathematical RE」：用 |、*、ε、括號；唔好寫 grep 式 <code>[01]</code>、<code>?</code>，除非肯定接受。</li></ul>
+</div>
+
+<!-- ============ Card 6 ============ -->
+<div class="concept" id="c6">
+<h3>6. Lex：自動生成 lexical analyzer 嘅工具</h3>
+<div class="one"><b>一句講完：</b>你喺 <code>.l</code> 檔寫「RE + 對應 action」，Lex／flex 自動生成一個 C 程式（lex.yy.c／foolex.c），compile 之後就係一個 lexical analyzer。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Lex：Unix 工具，1972 年 M. E. Lesk 同 E. Schmidt（Bell Lab）。Input = Lex language 寫嘅 RE + action；output = C program。</li>
+<li>流程：<code>flex -o foolex.c foo.l</code> → <code>cc -o foolex foolex.c -lfl</code> → <code>./foolex &lt; input</code>。</li>
+<li>通常同 parser generator（<b>yacc</b>）一齊用。</li>
+<li>Rule 次序有意義：keyword rule 寫喺 identifier rule 前面，<code>if</code> 先會認做 KEYWORD。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-II p.28：Lex: a lexical analyzer generator</summary><div><img src="img/L08b-p28.jpg" alt="08-II p.28 Lex" loading="lazy"><ul>
+<li>Input：specification，入面係 Lex language 寫嘅 RE；每條 RE 要配一個 action。</li>
+<li>Output：一個 C 程式，識認出 token 同觸發 action。</li>
+<li>同 parser generator（例如 Yacc）一齊用特別有用。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.29：How does Lex work</summary><div><img src="img/L08b-p29.jpg" alt="08-II p.29 Lex workflow" loading="lazy"><ul>
+<li>foo.l → Lex → foolex.c → cc → foolex（executable）。</li>
+<li>指令：<code>flex -o foolex.c fool.l</code>、<code>cc -o foolex folex.c -lfl</code>（slide 檔名有筆誤，意思一樣）。</li>
+<li>Run：<code>foolex &lt; input</code>，input 係 begin…end 嗰段，輸出 Keyword: begin、Identifier: size、Integer: 10、Float: 3.1415…</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 430 90" role="img" aria-label="lex workflow" style="max-width:430px">
+<defs><marker id="c6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<g font-size="12"><rect x="4" y="25" width="60" height="34" rx="6" class="bx"/><text x="34" y="46" text-anchor="middle" class="mono">foo.l</text>
+<rect x="84" y="25" width="56" height="34" rx="6" class="facc"/><text x="112" y="46" text-anchor="middle">flex</text>
+<rect x="160" y="25" width="76" height="34" rx="6" class="bx"/><text x="198" y="46" text-anchor="middle" class="mono">foolex.c</text>
+<rect x="256" y="25" width="50" height="34" rx="6" class="facc"/><text x="281" y="46" text-anchor="middle">cc</text>
+<rect x="326" y="25" width="100" height="34" rx="6" class="fmap"/><text x="376" y="46" text-anchor="middle">foolex → tokens</text></g>
+<line x1="64" y1="42" x2="82" y2="42" class="arr" marker-end="url(#c6a)"/><line x1="140" y1="42" x2="158" y2="42" class="arr" marker-end="url(#c6a)"/><line x1="236" y1="42" x2="254" y2="42" class="arr" marker-end="url(#c6a)"/><line x1="306" y1="42" x2="324" y2="42" class="arr" marker-end="url(#c6a)"/>
+<text x="215" y="82" text-anchor="middle" font-size="11" class="small">input 檔用 &lt; 餵入 foolex</text>
+</svg></figure>
+<span class="lab eg">例子：Lab10／lecture 嘅 scan_tokens.l（節錄）</span>
+<pre><code>"if"|"else"|"while"|"for"|"int"|…   { printf("[KEYWORD]     %s\n", yytext); }
+[a-zA-Z_][a-zA-Z0-9_]*              { printf("[IDENTIFIER]  %s\n", yytext); }
+[0-9]+(\.[0-9]+)?                   { printf("[NUMBER]      %s\n", yytext); }
+[+\-*/%=&lt;&gt;!]=?|&amp;&amp;|\|\|          { printf("[OPERATOR]    %s\n", yytext); }
+[ \t\n]+                            { /* ignore whitespace */ }
+.                                   { printf("[UNKNOWN]     %s\n", yytext); }</code></pre>
+<ul><li><code>yytext</code> = 啱啱配中嘅 lexeme。</li><li>Identifier pattern <code>[a-zA-Z_][a-zA-Z0-9_]*</code> 就係 C identifier（2025 B.3.1 grep 題用同一個意思）。</li></ul>
+<span class="lab trap">易錯</span>
+<ul><li>Lex 生成嘅係 <b>C source</b>，唔係 executable，仲要 cc compile（連 <code>-lfl</code>）。</li>
+<li>Lex 做 lexical；yacc／bison 做 syntax。</li></ul>
+</div>
+
+<!-- ============ Card 7 ============ -->
+<div class="concept" id="c7">
+<h3>7. Finite automaton（一）：NFA、transition graph／table、ε-transition</h3>
+<div class="one"><b>一句講完：</b>NFA 係一部「讀 string 嘅機器」，由 5 樣嘢組成 (Σ, S, s₀, F, move)；同一個 state 讀同一個字可以去幾個 state，亦可以唔讀字就行 ε。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Σ input alphabet；S states；s₀ start state；F ⊆ S accepting states；move：(state, symbol) → <b>一組</b> states。</li>
+<li>畫法：圓圈 = state；start 有箭咀入；accepting = <b>雙圈</b>；箭咀上寫 input。</li>
+<li>Transition table：行 = state，列 = input，格入面係 <b>集合</b>，例如 {0, 1}。</li>
+<li>Recognizer：input string x，答 yes（x∈L）或 no。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.9：NFA 5 個組成部分</summary><div><img src="img/L08c-p09.jpg" alt="08-III p.9 NFA definition" loading="lazy"><ul>
+<li>(Σ, S, s₀, F, move)：input alphabet、set of states、start state、set of accepting states（F ⊆ S）、transition function。</li>
+<li>move 將 state-symbol pair 對應去 <b>sets of states</b>（呢點係 NFA 同 DFA 嘅分別）。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.10、p.12：Transition graph 畫法 + 例子</summary><div><img src="img/L08c-p10.jpg" alt="08-III p.10 transition graph" loading="lazy"><img src="img/L08c-p12.jpg" alt="08-III p.12 examples 1*0 (1|0)*10" loading="lazy"><ul>
+<li>p.10：state（圓）、start state（有 start 箭咀）、accepting state（雙圈）、transition（箭咀 + 字）。只接受 "1" 嘅 FA：start → (1) → 雙圈。</li>
+<li>p.12：第一部 = <b>1*0</b>（0 自環 1，讀 0 去 accepting）；第二部 = <b>(1|0)*10</b>（0 自環 0 同 1，之後 1 再 0）。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.13：State transition table</summary><div><img src="img/L08c-p13.jpg" alt="08-III p.13 transition table" loading="lazy"><ul>
+<li>左邊 NFA：0 讀 a 可以留喺 0 或者去 1 ⇒ 表格 (0, a) = <b>{0, 1}</b>；(0, b) = {0}；(1, b) = {2}。</li>
+<li>空格 = 冇 transition。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.15：ε-transition，NFA accepting 00*|11*</summary><div><img src="img/L08c-p15.jpg" alt="08-III p.15 epsilon NFA" loading="lazy"><ul>
+<li>ε-transition：唔讀任何 input 就由一個 state 跳去另一個。</li>
+<li>例子：1 用 ε 分兩條路：上面 2 -0→ 4（4 自環 0）= 00*；下面 3 -1→ 5（5 自環 1）= 11*。所以成部 = <b>00*|11*</b>。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+{{INC:svg/nfa0011.svg}}
+<span class="lab trap">易錯</span>
+<ul><li>NFA 嘅表格格入面係 <b>集合</b>；DFA 嘅表格格入面係 <b>一個</b> state。</li>
+<li>Accepting state 用雙圈，唔係粗線圈；冇 start 箭咀會被扣分。</li></ul>
+</div>

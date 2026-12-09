@@ -101,8 +101,28 @@ table.stack td{border:0;border-bottom:1px dashed var(--line);padding:6px 12px}ta
 table.stack td::before{content:attr(data-label);display:block;font-size:12px;font-weight:700;color:var(--acc2)}}
 
 table.nostack td,table.nostack th{white-space:nowrap}pre .cm{color:var(--mut)}pre .ln{color:#9AA5B1;user-select:none}pre b.k{color:var(--acc)}
+
+details.shot{border:1px solid var(--line);border-radius:10px;background:#FBFCFD;margin:10px 0}
+details.shot>summary{cursor:pointer;padding:7px 12px;font-size:14px;font-weight:600;color:var(--acc2);list-style:none}
+details.shot>summary::-webkit-details-marker{display:none}
+details.shot>summary::before{content:"📄 "}details.shot.paper>summary::before{content:"📝 "}
+details.shot>div{padding:0 12px 10px}
+details.shot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;cursor:zoom-in;background:#fff}
+details.shot ul{margin:8px 0 0;padding-left:20px;font-size:14.5px}
+.lb{position:fixed;inset:0;z-index:99;background:rgba(10,15,20,.86);display:flex;align-items:center;justify-content:center;padding:10px;cursor:zoom-out;overflow:auto}
+.lb img{max-width:100%;max-height:100%;background:#fff;border-radius:6px}
+.one{background:#E2E6F8;border-left:4px solid #3D4BAA;padding:8px 14px;margin:10px 0}
+.one>b:first-child{color:#3D4BAA}
+.k3{background:var(--okbg);border:1px solid var(--ok);border-radius:10px;padding:8px 14px;margin:10px 0}
+.k3>b:first-child{display:block;color:var(--ok)}
+.full{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;padding:8px 14px;margin:10px 0}
+.full>b:first-child{display:block;color:var(--acc)}
+.mark{background:var(--warnbg);border-radius:8px;padding:8px 14px;margin:10px 0;font-size:14.5px}
+.mark>b:first-child{display:block;color:var(--warn)}
+.read{font-size:14.5px}.read li{margin:2px 0}
+.exp ul{margin:4px 0;padding-left:18px}.exp p{margin:4px 0}
 footer{color:var(--mut);font-size:13px;text-align:center;margin-top:50px}
-</style></head><body data-page="P4-L4-6.html"><nav class="top"><a href="index.html">總覽</a><a href="P1-L1.html">P1 Shell</a><a href="P2-L2.html">P2 Process</a><a href="P3-L3.html">P3 File System</a><a href="P4-L4-6.html" class=on>P4 Driver</a><a href="P5-L7-8.html">P5 Lexical</a><a href="P6-L9.html">P6 Syntax</a></nav><main><h1>P4 · L4–L6 Device Driver（Character Driver）</h1>
+</style></head><body data-page="P4-L4-6.html"><nav class="top"><a href="index.html">總覽</a><a href="P1-L1.html">P1 Shell</a><a href="P2-L2.html">P2 Process</a><a href="P3-L3.html">P3 File System</a><a href="P4-L4-6.html" class=on>P4 Driver</a><a href="P5-L7-8.html">P5 Compiler／Lexical</a><a href="P6-L9.html">P6 Syntax</a></nav><main><h1>P4 · L4–L6 Device Driver（Character Driver）</h1>
 <p class="sub">必考，每年 15–22 分 · 對應 04-Introduction-To-Device-Drivers、05-Unix-Char-I／II、06-Block-Device-Drivers、Lab8 源碼（comp3438_hw.c、comp3438_led.c）、Quiz 2、2025 B.4、2024 Q1、2023 Q1、2018 Q3、2017 Q2</p>
 <ul class="toc">
 <li><a href="#exam">一、點考</a></li><li><a href="#notes">二、筆記：由零講起</a></li>
@@ -746,6 +766,11 @@ document.querySelectorAll('.tw > table:not(.stack)').forEach(function(t){if(t.cl
 document.querySelectorAll('table.stack').forEach(function(t){var hs=[].map.call(t.querySelectorAll('tr:first-child th'),function(h){return h.textContent});
  t.querySelectorAll('tr').forEach(function(r,i){if(i===0)return;[].forEach.call(r.children,function(c,j){if(hs[j])c.setAttribute('data-label',hs[j])})})});
 
+
+document.addEventListener('click',function(e){var im=e.target.closest('details.shot img');if(!im)return;
+ var d=document.createElement('div');d.className='lb';var i=document.createElement('img');i.src=im.src;i.alt=im.alt;d.appendChild(i);
+ d.onclick=function(){d.remove()};document.body.appendChild(d)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){var l=document.querySelector('.lb');if(l)l.remove()}});
 // progress panel on index
 var pp=document.getElementById('progress');
 if(pp){var pages=JSON.parse(pp.dataset.pages);var html='';

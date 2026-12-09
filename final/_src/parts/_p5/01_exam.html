@@ -1,0 +1,49 @@
+<h1>P5 · L7–L8 Compiler 概覽 + Lexical Analysis（RE、NFA、DFA）</h1>
+<p class="sub">每年必考 9–40 分 · 對應 07-Overview-of-Compiler-Design、08-Lexical-Analysis-I／II／III、Miscellaneous Knowledge Points 3（TAC、optimization）、Lab12 · 2025 C.1、2024 Q2／Q5／Q6／Q9–Q12、2023 Q5／Q6／Q8、2018 Q4–Q5、2017 Q4–Q6、2017s1 Q4</p>
+<ul class="toc">
+<li><a href="#exam">一、點考</a></li><li><a href="#notes">二、筆記：由零講起（15 張卡）</a></li>
+<li><a href="#demo">三、完整示範：2025 C.1</a></li><li><a href="#past">四、Past paper 全答</a></li>
+<li><a href="#drill">五、Drill：預測／變體題</a></li><li><a href="#fill">六、填充／互動填表</a></li>
+<li><a href="#mcq">七、T/F + MC</a></li><li><a href="#short">八、短答題</a></li><li><a href="#faq">九、常見疑問</a></li></ul>
+
+<h2 id="exam">一、點考</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>必出三款</b>：① 寫 RE（有時限字元數）② NFA → DFA（ε-closure 表）③ 由 RE 畫 NFA。Lab12 明確叫你識重做 ②③。</li>
+<li>2025（同一個老師，3 小時）C.1 = 9 分：RE ≤18 字元（3 分）＋ NFA→DFA 表（6 分），表格式指定：<code>ε-closure | a | b</code>，起始用 <b>→</b>、accepting 用 <b>◎</b>。</li>
+<li>Compiler 概覽（6 個 phase、symbol table）出 MC／配對／短答；TAC + optimization 出過 10 分（2023 Q6）。</li>
+<li>ε-NFA 去 ε、SSA、strength reduction、loop-invariant：2024 另一位老師出，<b>slides 冇正式教</b> → 識認級。</li></ul></div>
+
+<h3>歷年題目／分數表</h3>
+<div class="tw"><table class="stack"><tr><th>卷</th><th>題</th><th>考咩</th><th>分</th><th>網站位置</th></tr>
+<tr><td>2025</td><td>C.1.1</td><td>二進制整數 RE（可選 +/−，多位數要 1 開頭），≤18 字元</td><td>3</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>C.1.2</td><td>NFA → DFA，畫 ε-closure vs input 表（→、◎）</td><td>6</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2024</td><td>Q2</td><td>配對：register allocation／PDA／RE／dataflow ↔ phase</td><td>1</td><td><a href="#p24">四</a></td></tr>
+<tr><td>2024</td><td>Q5</td><td>Identifier RE（L、D）</td><td>2</td><td><a href="#p24">四</a></td></tr>
+<tr><td>2024</td><td>Q6、Q12</td><td>Loop-invariant／CSE／strength reduction；SSA 變數數目</td><td>10</td><td><a href="#p24">四</a>（識認）</td></tr>
+<tr><td>2024</td><td>Q9、Q10</td><td>設計 NFA：偶數個 a 再跟 b；RE <code>p(p*qp*qp*)*</code></td><td>10</td><td><a href="#p24">四</a></td></tr>
+<tr><td>2024</td><td>Q11</td><td>ε-NFA → 冇 ε 嘅 NFA（ε-closure 每個 state）</td><td>10</td><td><a href="#p24">四</a></td></tr>
+<tr><td>2023</td><td>Q5</td><td>RE：偶數個 a</td><td>6</td><td><a href="#p23">四</a></td></tr>
+<tr><td>2023</td><td>Q6</td><td>TAC、symbol table 點用、optimization</td><td>10</td><td><a href="#p23">四</a></td></tr>
+<tr><td>2023</td><td>Q8</td><td>RE <code>ab* + a</code> → 冇 ε 嘅 NFA → DFA</td><td>20</td><td><a href="#p23">四</a></td></tr>
+<tr><td>2018</td><td>Q4、Q5</td><td>RE：恰好一個 aabb／一個或以上；<code>(a|b)+</code> NFA→DFA</td><td>40</td><td><a href="#p18">四</a></td></tr>
+<tr><td>2017</td><td>Q4–Q6</td><td>RE（aa 開頭 ab 結尾、恰好 3 個 b）；NFA <code>(a|b)*abab*</code>；ε-NFA→DFA</td><td>35</td><td><a href="#p17">四</a></td></tr>
+<tr><td>2017s1</td><td>Q4</td><td>RE <code>b(a|b)*bab</code> → NFA → DFA</td><td>15</td><td><a href="#p17s1">四</a></td></tr></table></div>
+
+<h3>答題步驟</h3>
+<h4>A. 寫 RE（有字元上限）</h4>
+<ol class="steps">
+<li>用中文拆條件：「開頭係咩 → 中間可以係咩 → 結尾係咩」，每段揀一個 RE 積木（<code>a</code>、<code>(a|b)</code>、<code>x*</code>、<code>x+</code>、<code>(x|ε)</code>）。</li>
+<li>用 <b>最短邊界例子</b>測試：空字串、長度 1、條件剛好重疊（例如「aa 開頭 ab 結尾」嘅 <code>aab</code>）。</li>
+<li>數字元：括號、<code>|</code>、<code>*</code>、<code>ε</code> 每個都算 1 個。超過上限 = 0 分，所以先寫完再數。</li></ol>
+<h4>B. NFA → DFA（subset construction）</h4>
+<ol class="steps">
+<li>A = ε-closure(start)。寫喺表第一行，前面加 <b>→</b>。</li>
+<li>對每個新 state T、每個 input a：先 move(T, a)（行一步 a），再 ε-closure（行晒所有 ε）。</li>
+<li>得出嘅集合如果未出現過，就開新一行，起名 B、C…；做到冇新 state 為止。</li>
+<li>任何集合包含 NFA 嘅 accepting state ⇒ 喺佢前面加 <b>◎</b>。</li>
+<li>空集合 ∅ 寫「∅」或者畫一個 dead state（slide 叫 DUMP）。最後照表畫 DFA 圖。</li></ol>
+<h4>C. RE → NFA</h4>
+<ol class="steps">
+<li>由最入面嘅括號開始，逐個 sub-expression 用規則換：concat 串連、<code>|</code> 開兩條路、<code>*</code> 用 ε 繞返轉頭。</li>
+<li>題目話「without ε」（2023 Q8）就直接畫簡化版；冇講就用 slide 嘅規則（Thompson 或 08-III p.22 簡化規則都得）。</li>
+<li>標清楚 start（箭咀）同 accepting（雙圈）。</li></ol>

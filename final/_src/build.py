@@ -1,6 +1,6 @@
 import json, re, sys, pathlib
 PAGES = [("index.html","總覽"),("P1-L1.html","P1 Shell"),("P2-L2.html","P2 Process"),("P3-L3.html","P3 File System"),
-         ("P4-L4-6.html","P4 Driver"),("P5-L7-8.html","P5 Lexical"),("P6-L9.html","P6 Syntax")]
+         ("P4-L4-6.html","P4 Driver"),("P5-L7-8.html","P5 Compiler／Lexical"),("P6-L9.html","P6 Syntax")]
 CSS = r"""
 :root{color-scheme:light;--bg:#F2F4F7;--card:#FFFFFF;--ink:#15202B;--mut:#566273;--line:#D2D9E1;--acc:#BF4A14;--acc2:#0B7472;--soft:#D9EFEE;--ok:#17733A;--okbg:#DCF1E3;--bad:#B42318;--badbg:#FADFDB;--code:#E9EDF2;--warn:#8F6200;--warnbg:#F6EBCB}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -104,6 +104,26 @@ table.stack td{border:0;border-bottom:1px dashed var(--line);padding:6px 12px}ta
 table.stack td::before{content:attr(data-label);display:block;font-size:12px;font-weight:700;color:var(--acc2)}}
 
 table.nostack td,table.nostack th{white-space:nowrap}pre .cm{color:var(--mut)}pre .ln{color:#9AA5B1;user-select:none}pre b.k{color:var(--acc)}
+
+details.shot{border:1px solid var(--line);border-radius:10px;background:#FBFCFD;margin:10px 0}
+details.shot>summary{cursor:pointer;padding:7px 12px;font-size:14px;font-weight:600;color:var(--acc2);list-style:none}
+details.shot>summary::-webkit-details-marker{display:none}
+details.shot>summary::before{content:"📄 "}details.shot.paper>summary::before{content:"📝 "}
+details.shot>div{padding:0 12px 10px}
+details.shot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;cursor:zoom-in;background:#fff}
+details.shot ul{margin:8px 0 0;padding-left:20px;font-size:14.5px}
+.lb{position:fixed;inset:0;z-index:99;background:rgba(10,15,20,.86);display:flex;align-items:center;justify-content:center;padding:10px;cursor:zoom-out;overflow:auto}
+.lb img{max-width:100%;max-height:100%;background:#fff;border-radius:6px}
+.one{background:#E2E6F8;border-left:4px solid #3D4BAA;padding:8px 14px;margin:10px 0}
+.one>b:first-child{color:#3D4BAA}
+.k3{background:var(--okbg);border:1px solid var(--ok);border-radius:10px;padding:8px 14px;margin:10px 0}
+.k3>b:first-child{display:block;color:var(--ok)}
+.full{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;padding:8px 14px;margin:10px 0}
+.full>b:first-child{display:block;color:var(--acc)}
+.mark{background:var(--warnbg);border-radius:8px;padding:8px 14px;margin:10px 0;font-size:14.5px}
+.mark>b:first-child{display:block;color:var(--warn)}
+.read{font-size:14.5px}.read li{margin:2px 0}
+.exp ul{margin:4px 0;padding-left:18px}.exp p{margin:4px 0}
 footer{color:var(--mut);font-size:13px;text-align:center;margin-top:50px}
 """
 JS = r"""
@@ -160,6 +180,11 @@ document.querySelectorAll('.tw > table:not(.stack)').forEach(function(t){if(t.cl
 document.querySelectorAll('table.stack').forEach(function(t){var hs=[].map.call(t.querySelectorAll('tr:first-child th'),function(h){return h.textContent});
  t.querySelectorAll('tr').forEach(function(r,i){if(i===0)return;[].forEach.call(r.children,function(c,j){if(hs[j])c.setAttribute('data-label',hs[j])})})});
 
+
+document.addEventListener('click',function(e){var im=e.target.closest('details.shot img');if(!im)return;
+ var d=document.createElement('div');d.className='lb';var i=document.createElement('img');i.src=im.src;i.alt=im.alt;d.appendChild(i);
+ d.onclick=function(){d.remove()};document.body.appendChild(d)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){var l=document.querySelector('.lb');if(l)l.remove()}});
 // progress panel on index
 var pp=document.getElementById('progress');
 if(pp){var pages=JSON.parse(pp.dataset.pages);var html='';
@@ -267,6 +292,7 @@ def _blanks(body):
 FILLBAR='<div class="fillbar"><button class="btn pri" type="button" data-check>對答案</button><button class="btn" type="button" data-show>顯示答案</button><button class="btn" type="button" data-clear>清除</button><span class="fillmsg" aria-live="polite"></span></div>'
 
 def expand(body):
+    body=re.sub(r"\{\{INC:([\w./-]+)\}\}",lambda m:pathlib.Path(m.group(1)).read_text(),body)
     body=_blanks(body).replace("{{FILLBAR}}",FILLBAR)
     body=re.sub(r'(?m)^\$\$(.+?)\$\$\s*$',lambda m:'<div class="fx">$$'+m.group(1)+'$$</div>',body)
     body=re.sub(r'\{\{SEC:(\w+):(\w+)\}\}',lambda m:g_sec(m.group(1),m.group(2)),body)

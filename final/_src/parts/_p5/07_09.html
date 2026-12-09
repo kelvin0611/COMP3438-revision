@@ -1,0 +1,56 @@
+
+<h2 id="mcq">七、T/F + MC（即時對答案）</h2>
+<p>每題解釋格式：答案 → 一句原因 → 逐個選項 ✓／✗ → 關鍵詞 → 易錯 → 變長題點答。</p>
+<h3>True／False（12 題）</h3>
+<div class="mcq" data-set="TF"><script type="application/json">{{INC:gen/p5_tf.json}}</script></div>
+<h3>Multiple choice（18 題）</h3>
+<div class="mcq" data-set="M"><script type="application/json">{{INC:gen/p5_mc.json}}</script></div>
+
+<h2 id="short">八、短答題（附參考答案）</h2>
+
+<p class="q">S1. Compare a compiler with an interpreter. Give one advantage and one disadvantage of each.（預計 4–6 分）</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>Compiler：開發時翻譯 → fast execution、用盡 hardware；要先 compile、複雜。Interpreter：運行時翻譯 → easy debug、machine independent；execution overhead。Hybrid：Java。</div>
+<div class="full"><b>完整英文答案</b><p>A compiler translates the whole source program into a target (machine) program at development time; the target program is then executed. An interpreter reads the source program at runtime and produces the execution results at the same time. Compiler — advantage: fast program execution and full exploitation of architecture features; disadvantage: requires pre-processing (compilation) before running and is complicated. Interpreter — advantage: easy to debug, flexible to modify and machine independent; disadvantage: execution overhead (slower). Java is a hybrid: it is compiled into byte code and the byte code is interpreted by the JVM.</p></div>
+<div class="mark"><b>評分重點</b>定義（development time vs runtime）、每邊各一優一缺、例子（C／Perl、shell／Java）。出處 07 p.9–10。</div></div></details>
+
+<p class="q">S2. List the phases of a compiler and state the output of each.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>lexical (tokens) → syntax (parse tree) → semantic (annotated tree, type checking) → intermediate code (IR／TAC) → optimization (better IR) → code generation (target code)；symbol table + error handler 貫穿。</div>
+<div class="full"><b>完整英文答案</b><ol><li>Lexical analysis: groups characters into tokens.</li><li>Syntax analysis: groups tokens into language constructs and builds a parse (syntax) tree.</li><li>Semantic analysis: adds semantic meaning, e.g., type checking and type conversion.</li><li>Intermediate code generation: produces an intermediate representation such as three-address code.</li><li>Code optimization: transforms the IR so the program runs faster or uses less memory/power.</li><li>Code generation: produces the target program.</li></ol><p>The symbol table (information about identifiers: storage, type, scope, value) and the error handler are used by all phases.</p></div>
+<div class="mark"><b>評分重點</b>6 個次序啱 + output + 提 symbol table。</div></div></details>
+
+<p class="q">S3. What is the difference between an NFA and a DFA? Why do we convert an NFA to a DFA?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>NFA：一個 input 可以去幾個 state、有 ε → 易由 RE 砌、難實作。DFA：每個 input 一條路、冇 ε → 易用 table + loop 實作。轉換 = subset construction，最多 2^N states。</div>
+<div class="full"><b>完整英文答案</b><p>An NFA may have several transitions from a state on the same input symbol and may have ε-transitions, so its transition function maps a state-symbol pair to a set of states. A DFA is a special case of an NFA: it has exactly one transition per input symbol per state and no ε-transitions. NFAs are easy to construct from regular expressions but hard to implement as recognizers; DFAs are easy to implement with a transition table and a simple loop. Therefore we convert the NFA into a DFA using subset construction (ε-closure and move). The resulting DFA has at most 2^N states, where N is the number of NFA states.</p></div>
+<div class="mark"><b>評分重點</b>兩個 DFA 條件、NFA 嘅兩個特徵、點解轉、2^N。</div></div></details>
+
+<p class="q">S4. Define ε-closure and explain how it is used in converting an NFA into a DFA.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>ε-closure(s) = s + 只行 ε 到到嘅 state → start = ε-closure(s₀) → 每格 U = ε-closure(move(T,a)) → 含 accepting ⇒ accepting。</div>
+<div class="full"><b>完整英文答案</b><p>ε-closure(s) is the set of NFA states reachable from state s using ε-transitions only (including s itself); for a set T, ε-closure(T) is the union over its states. In subset construction, the DFA start state is ε-closure(s0). For each DFA state T and input symbol a, the next state is U = ε-closure(move(T, a)), where move(T, a) is the set of states reachable from T by one transition on a. If U is new, it is added to the DFA states. A DFA state is accepting if it contains at least one accepting state of the NFA. Using ε-closure removes ε-transitions, which meets the "no ε-transition" requirement of a DFA.</p></div>
+<div class="mark"><b>評分重點</b>定義（包自己）+ 兩個用途（start、每格）+ accepting 規則。</div></div></details>
+
+<p class="q">S5. What is three-address code? Translate <code>a = b + c * d - e</code> and name two optimizations from the lecture.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>每句最多一個 operator，用 temporary；t1 = c*d、t2 = b+t1、t3 = t2-e、a = t3；optimizations：CSE、copy propagation、dead code、constant folding、code motion。</div>
+<div class="full"><b>完整英文答案</b><p>Three-address code is an intermediate representation in which each instruction has at most one operator on the right side, e.g., x = y op z; complex expressions are broken up using compiler-generated temporaries. Its addresses are names (pointers to symbol-table entries), constants, or temporaries.</p>
+<pre><code>t1 = c * d
+t2 = b + t1
+t3 = t2 - e
+a  = t3</code></pre>
+<p>Optimizations: common subexpression elimination (reuse an already computed expression), copy propagation (replace a copy target with its source), dead code elimination, constant folding, and code motion (move loop-invariant computations out of a loop).</p></div>
+<div class="mark"><b>評分重點</b>定義 + 正確拆（* 先）+ 兩個技術名同一句解釋。出處 Misc 3 p.15–22。</div></div></details>
+
+<h2 id="faq">九、常見疑問</h2>
+<dl class="faq">
+<dt>考試畫 RE → NFA 用 Thompson 定 slide 嘅簡化規則？</dt><dd>兩個都係 lecture 教嘅（08-III p.22 簡化規則、p.41 Thompson）。冇指定就揀你熟嗰個；題目寫「Thompson's construction」先一定要用 Thompson；寫「without ε」（2023 Q8）就要直接畫冇 ε 版本。</dd>
+<dt>NFA → DFA 表入面空集合點寫？</dt><dd>寫 ∅ 或者 <code>-</code>；如果要畫完整 DFA，可以加一個 dead state（slide 08-III p.32 叫 DUMP），佢讀乜都留喺自己。兩種都得，最緊要清楚。</dd>
+<dt>DFA state 要唔要最小化（minimize）？</dt><dd>Slides 冇教 minimization，考題只要求 subset construction 嘅結果。可以額外講「B、C 等價」做加分位，但主答案用 subset 嘅結果。</dd>
+<dt>2025 嘅表一定要寫集合定寫 A、B、C？</dt><dd>題目話「ε-closure column」，第一欄寫集合（可以加名），a、b 欄寫結果嘅名或者集合都清楚。最穩陣：第一欄「A = {1,2,3}」，其他欄寫名。</dd>
+<dt><code>ab* + a</code> 入面嘅 + 係咩？</dt><dd>喺 2023 Q8 呢度 + 係 union（同 |），因為 08-II p.10 寫明 union 可以寫做 L + M。如果 + 寫喺上標或者緊貼一個 symbol 後面（例如 (a|b)+），先係 positive closure。</dd>
+<dt>RE 題「mathematical regular expression」可唔可以用 <code>[01]</code>、<code>?</code>、<code>+</code>？</dt><dd>08-II p.24–25 有教 shorthand（r⁺、r?、[0-9]），所以理論上可以。但字元數會影響答案、閱卷可能嚴，最穩陣係用 |、*、ε、括號，再數字元。</dd>
+<dt>ε-NFA 去 ε（2024 Q11）同 SSA、strength reduction 今年會唔會考？</dt><dd>2024 係兩位老師合出，呢啲題係另一位老師嘅。今年 Lab12 只列 NFA→DFA、RE→NFA、ambiguity、left recursion、left factoring。所以列做「識認」，識方法就夠，唔使背。</dd>
+<dt>Lex 嘅 longest match 要唔要識？</dt><dd>Slides 冇講。知道「同一個 lexeme 多條 rule 配中 ⇒ 揀寫得早嗰條」已經夠應付 scan_tokens.l 嘅問題。</dd>
+</dl>

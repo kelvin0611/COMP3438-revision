@@ -1,0 +1,1033 @@
+<h1>P5 · L7–L8 Compiler 概覽 + Lexical Analysis（RE、NFA、DFA）</h1>
+<p class="sub">每年必考 9–40 分 · 對應 07-Overview-of-Compiler-Design、08-Lexical-Analysis-I／II／III、Miscellaneous Knowledge Points 3（TAC、optimization）、Lab12 · 2025 C.1、2024 Q2／Q5／Q6／Q9–Q12、2023 Q5／Q6／Q8、2018 Q4–Q5、2017 Q4–Q6、2017s1 Q4</p>
+<ul class="toc">
+<li><a href="#exam">一、點考</a></li><li><a href="#notes">二、筆記：由零講起（15 張卡）</a></li>
+<li><a href="#demo">三、完整示範：2025 C.1</a></li><li><a href="#past">四、Past paper 全答</a></li>
+<li><a href="#drill">五、Drill：預測／變體題</a></li><li><a href="#fill">六、填充／互動填表</a></li>
+<li><a href="#mcq">七、T/F + MC</a></li><li><a href="#short">八、短答題</a></li><li><a href="#faq">九、常見疑問</a></li></ul>
+
+<h2 id="exam">一、點考</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>必出三款</b>：① 寫 RE（有時限字元數）② NFA → DFA（ε-closure 表）③ 由 RE 畫 NFA。Lab12 明確叫你識重做 ②③。</li>
+<li>2025（同一個老師，3 小時）C.1 = 9 分：RE ≤18 字元（3 分）＋ NFA→DFA 表（6 分），表格式指定：<code>ε-closure | a | b</code>，起始用 <b>→</b>、accepting 用 <b>◎</b>。</li>
+<li>Compiler 概覽（6 個 phase、symbol table）出 MC／配對／短答；TAC + optimization 出過 10 分（2023 Q6）。</li>
+<li>ε-NFA 去 ε、SSA、strength reduction、loop-invariant：2024 另一位老師出，<b>slides 冇正式教</b> → 識認級。</li></ul></div>
+
+<h3>歷年題目／分數表</h3>
+<div class="tw"><table class="stack"><tr><th>卷</th><th>題</th><th>考咩</th><th>分</th><th>網站位置</th></tr>
+<tr><td>2025</td><td>C.1.1</td><td>二進制整數 RE（可選 +/−，多位數要 1 開頭），≤18 字元</td><td>3</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2025</td><td>C.1.2</td><td>NFA → DFA，畫 ε-closure vs input 表（→、◎）</td><td>6</td><td><a href="#demo">三</a></td></tr>
+<tr><td>2024</td><td>Q2</td><td>配對：register allocation／PDA／RE／dataflow ↔ phase</td><td>1</td><td><a href="#p24">四</a></td></tr>
+<tr><td>2024</td><td>Q5</td><td>Identifier RE（L、D）</td><td>2</td><td><a href="#p24">四</a></td></tr>
+<tr><td>2024</td><td>Q6、Q12</td><td>Loop-invariant／CSE／strength reduction；SSA 變數數目</td><td>10</td><td><a href="#p24">四</a>（識認）</td></tr>
+<tr><td>2024</td><td>Q9、Q10</td><td>設計 NFA：偶數個 a 再跟 b；RE <code>p(p*qp*qp*)*</code></td><td>10</td><td><a href="#p24">四</a></td></tr>
+<tr><td>2024</td><td>Q11</td><td>ε-NFA → 冇 ε 嘅 NFA（ε-closure 每個 state）</td><td>10</td><td><a href="#p24">四</a></td></tr>
+<tr><td>2023</td><td>Q5</td><td>RE：偶數個 a</td><td>6</td><td><a href="#p23">四</a></td></tr>
+<tr><td>2023</td><td>Q6</td><td>TAC、symbol table 點用、optimization</td><td>10</td><td><a href="#p23">四</a></td></tr>
+<tr><td>2023</td><td>Q8</td><td>RE <code>ab* + a</code> → 冇 ε 嘅 NFA → DFA</td><td>20</td><td><a href="#p23">四</a></td></tr>
+<tr><td>2018</td><td>Q4、Q5</td><td>RE：恰好一個 aabb／一個或以上；<code>(a|b)+</code> NFA→DFA</td><td>40</td><td><a href="#p18">四</a></td></tr>
+<tr><td>2017</td><td>Q4–Q6</td><td>RE（aa 開頭 ab 結尾、恰好 3 個 b）；NFA <code>(a|b)*abab*</code>；ε-NFA→DFA</td><td>35</td><td><a href="#p17">四</a></td></tr>
+<tr><td>2017s1</td><td>Q4</td><td>RE <code>b(a|b)*bab</code> → NFA → DFA</td><td>15</td><td><a href="#p17s1">四</a></td></tr></table></div>
+
+<h3>答題步驟</h3>
+<h4>A. 寫 RE（有字元上限）</h4>
+<ol class="steps">
+<li>用中文拆條件：「開頭係咩 → 中間可以係咩 → 結尾係咩」，每段揀一個 RE 積木（<code>a</code>、<code>(a|b)</code>、<code>x*</code>、<code>x+</code>、<code>(x|ε)</code>）。</li>
+<li>用 <b>最短邊界例子</b>測試：空字串、長度 1、條件剛好重疊（例如「aa 開頭 ab 結尾」嘅 <code>aab</code>）。</li>
+<li>數字元：括號、<code>|</code>、<code>*</code>、<code>ε</code> 每個都算 1 個。超過上限 = 0 分，所以先寫完再數。</li></ol>
+<h4>B. NFA → DFA（subset construction）</h4>
+<ol class="steps">
+<li>A = ε-closure(start)。寫喺表第一行，前面加 <b>→</b>。</li>
+<li>對每個新 state T、每個 input a：先 move(T, a)（行一步 a），再 ε-closure（行晒所有 ε）。</li>
+<li>得出嘅集合如果未出現過，就開新一行，起名 B、C…；做到冇新 state 為止。</li>
+<li>任何集合包含 NFA 嘅 accepting state ⇒ 喺佢前面加 <b>◎</b>。</li>
+<li>空集合 ∅ 寫「∅」或者畫一個 dead state（slide 叫 DUMP）。最後照表畫 DFA 圖。</li></ol>
+<h4>C. RE → NFA</h4>
+<ol class="steps">
+<li>由最入面嘅括號開始，逐個 sub-expression 用規則換：concat 串連、<code>|</code> 開兩條路、<code>*</code> 用 ε 繞返轉頭。</li>
+<li>題目話「without ε」（2023 Q8）就直接畫簡化版；冇講就用 slide 嘅規則（Thompson 或 08-III p.22 簡化規則都得）。</li>
+<li>標清楚 start（箭咀）同 accepting（雙圈）。</li></ol>
+
+<h2 id="notes">二、筆記：由零講起</h2>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Compiler = 將 source language 翻譯成 target language，仲會報錯。分 6 個 phase：lexical → syntax → semantic → intermediate code → optimization → code generation；symbol table 同 error handler 貫穿全部。</li>
+<li>Lexical analysis（第 1 個 phase）將一串字元切成 <b>tokens</b>。Token 嘅「樣」用 <b>regular expression（RE）</b>描述；要認出 token，就將 RE 變成 <b>finite automaton</b>。</li>
+<li>路線：RE →（Thompson／slide 規則）→ NFA →（subset construction）→ DFA → 寫 table-driven 程式。或者直接用 <b>Lex</b> 工具自動生成。</li>
+<li>NFA：一個 input 可以去幾個 state、可以有 ε。DFA：每個 state 每個 input 只有一條路、冇 ε。DFA 最多 \(2^N\) 個 state。</li></ul></div>
+
+<!-- ============ Card 1 ============ -->
+<div class="concept" id="c1">
+<h3>1. Compiler 係咩？Compile、interpret、hybrid</h3>
+<div class="one"><b>一句講完：</b>Compiler 喺<b>開發時</b>將成個 source program 一次過翻譯成另一種語言（通常係 machine code），同時報錯；interpreter 就喺<b>運行時</b>一邊讀一邊做。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Compilation（development-time translation）：C、C++。快（fast execution），但改完要重新 compile。</li>
+<li>Interpretation（runtime translation）：Perl、Shell commands。易 debug、machine independent，但有 execution overhead（慢）。</li>
+<li>Hybrid：Java 先 compile 做 byte code，再由 JVM interpret。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 07 p.9：Translation Mechanisms</summary><div><img src="img/L07-p09.jpg" alt="07 p.9 Translation mechanisms" loading="lazy"><ul>
+<li><b>Development time translation: Compilation</b> → 開發時翻譯：source 變 executable，例子 C、C++。</li>
+<li><b>Runtime translation: Interpretation</b> → 運行時一邊讀一邊執行，例子 Perl、Shell commands。</li>
+<li><b>Hybrid</b> → Java：compile 成 byte code，runtime 由 JVM interpret。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.10：Comparisons of Compiler／Interpreter</summary><div><img src="img/L07-p10.jpg" alt="07 p.10 compiler vs interpreter table" loading="lazy"><ul>
+<li>Overview 圖：compiler 將 source code 變 object code，之後 object code + data → results；interpreter 直接食 source code + data → results。</li>
+<li>Compiler 優點：<b>fast program execution</b>、fully exploit architecture features。缺點：要 pre-processing（先 compile）、complicated。</li>
+<li>Interpreter 優點：easy to debug、flexible to modify、<b>machine independent</b>。缺點：<b>execution overhead</b>。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.11：What is a compiler?</summary><div><img src="img/L07-p11.jpg" alt="07 p.11 definition of compiler" loading="lazy"><ul>
+<li>定義：software，將 <b>source language</b> 寫嘅 program 翻譯成 <b>target language</b> 嘅（通常等價嘅）program。</li>
+<li>仲會 <b>report errors (bugs)</b>：圖下面嘅 Error messages。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 420 170" role="img" aria-label="compile vs interpret" style="max-width:420px">
+<defs><marker id="c1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<text x="10" y="22" font-size="13" font-weight="700">Compile（C）</text>
+<rect x="10" y="32" width="80" height="34" rx="6" class="bx"/><text x="50" y="54" text-anchor="middle" font-size="12">source</text>
+<rect x="120" y="32" width="80" height="34" rx="6" class="facc"/><text x="160" y="54" text-anchor="middle" font-size="12">compiler</text>
+<rect x="230" y="32" width="80" height="34" rx="6" class="fmap"/><text x="270" y="54" text-anchor="middle" font-size="12">executable</text>
+<rect x="340" y="32" width="70" height="34" rx="6" class="bx"/><text x="375" y="54" text-anchor="middle" font-size="12">results</text>
+<line x1="90" y1="49" x2="118" y2="49" class="arr" marker-end="url(#c1a)"/><line x1="200" y1="49" x2="228" y2="49" class="arr" marker-end="url(#c1a)"/><line x1="310" y1="49" x2="338" y2="49" class="arr" marker-end="url(#c1a)"/>
+<text x="275" y="82" text-anchor="middle" font-size="11" class="small">+ data，運行時先入</text>
+<text x="10" y="112" font-size="13" font-weight="700">Interpret（Perl、shell）</text>
+<rect x="10" y="122" width="80" height="34" rx="6" class="bx"/><text x="50" y="144" text-anchor="middle" font-size="12">source</text>
+<rect x="150" y="122" width="110" height="34" rx="6" class="fshuf"/><text x="205" y="144" text-anchor="middle" font-size="12">interpreter</text>
+<rect x="340" y="122" width="70" height="34" rx="6" class="bx"/><text x="375" y="144" text-anchor="middle" font-size="12">results</text>
+<line x1="90" y1="139" x2="148" y2="139" class="arr" marker-end="url(#c1a)"/><line x1="260" y1="139" x2="338" y2="139" class="arr" marker-end="url(#c1a)"/>
+</svg><figcaption>橙 = 開發時翻譯一次；黃 = 每次運行都要翻譯（所以慢，但隨時改隨時跑）</figcaption></figure>
+<span class="lab trap">易錯</span>
+<ul><li>「Interpreter 係 machine independent」係 <b>advantage</b>；「execution overhead」係 disadvantage。MC 好鍾意調轉。</li>
+<li>Java 唔係純 compile 亦唔係純 interpret，係 <b>hybrid</b>。</li></ul>
+</div>
+
+<!-- ============ Card 2 ============ -->
+<div class="concept" id="c2">
+<h3>2. Compiler 嘅 6 個 phase（+ symbol table、error handler）</h3>
+<div class="one"><b>一句講完：</b>Source program 依次經過 lexical analyzer → syntax analyzer (parser) → semantic analyzer → intermediate code generator → code optimizer → code generator，變成 target program；symbol-table manager 同 error handler 同每個 phase 都有交流。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Lexical：字元 → <b>tokens</b>。Syntax：tokens → <b>parse／syntax tree</b>。Semantic：加意思（例如 <b>type checking</b>、int→real 轉換）。</li>
+<li>Intermediate code：生成 IR（例如 TAC），因為由 IR 生 machine code 容易啲。Optimization：令程式快啲、慳 memory／power。Code generation：生 target program。</li>
+<li><b>Front end</b> = 頭 4 個（lexical、syntax、semantic、intermediate code）；<b>back end</b> = optimizer + code generator。</li>
+<li><b>Phase</b> = 概念上嘅模組；<b>pass</b> = 掃過程式表示嘅次數（1-pass、2-pass…）。</li>
+<li>工具：lexical → <b>lex／flex</b>；syntax → <b>yacc／bison</b>。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 07 p.12：Phases of a Compilation</summary><div><img src="img/L07-p12.jpg" alt="07 p.12 phases" loading="lazy"><ul>
+<li>中間直行：Lexical Analyzer → Syntax Analyzer (Parser) → Semantic Analyzer → Intermediate Code Generator → Code Optimizer → Code Generator。</li>
+<li>左邊 <b>Symbol-table Manager</b>、右邊 <b>Error Handler</b>：兩個都連住每一個 phase。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.13：Lexical Analysis（position := initial + rate * 60）</summary><div><img src="img/L07-p13.jpg" alt="07 p.13 lexical analysis example" loading="lazy"><ul>
+<li>Token = <b>smallest element of a language</b>：一串字母可以係 keyword、一串數字係 number。</li>
+<li>表：position、initial、rate → <b>ID</b>；<code>:=</code>、<code>+</code>、<code>*</code> → <b>Operator</b>；60 → <b>NUM</b>。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.15：Syntax (Parse) Tree</summary><div><img src="img/L07-p15.jpg" alt="07 p.15 parse tree" loading="lazy"><ul>
+<li>每個 node 係一個 <b>operation</b>，children 係佢嘅 <b>arguments</b>。</li>
+<li>Evaluation <b>由下而上</b>：先 rate*60，再 initial + …，最後 := 賦值。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.16：Semantic Analysis</summary><div><img src="img/L07-p16.jpg" alt="07 p.16 semantic analysis inttoreal" loading="lazy"><ul>
+<li>Syntax analysis 認出「文法事件」；semantic analysis <b>處理</b>呢啲事件，例如 type checking。</li>
+<li>圖：60 係 integer 但 rate 係 real，所以加咗 <b>inttoreal</b> node。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.17：Intermediate Code Generation</summary><div><img src="img/L07-p17.jpg" alt="07 p.17 IR code" loading="lazy"><ul>
+<li>由 tree 生 IR：<code>temp1 := inttoreal(60)</code>、<code>temp2 := id3*temp1</code>、<code>temp3 := id2+temp2</code>、<code>id1 := temp3</code>。</li>
+<li>重點句：<b>Easier to generate machine code from IR code.</b></li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.18：Code Optimization</summary><div><img src="img/L07-p18.jpg" alt="07 p.18 optimization" loading="lazy"><ul>
+<li>4 行 IR 變 2 行：<code>temp1 := id3 * 60.0</code>、<code>id1 := id2 + temp1</code>。</li>
+<li>做咗咩：inttoreal(60) 喺 compile time 已經計到 = 60.0（constant folding）；temp3 呢個中間人刪走（copy propagation）。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.19：Code Generation</summary><div><img src="img/L07-p19.jpg" alt="07 p.19 machine code" loading="lazy"><ul>
+<li>將 optimized IR 變 machine code：MOVF id3,R2；MULF #60.0,R2；MOVF id2,R1；ADDF R2,R1；MOVF R1,id1。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.20：Symbol Table Management</summary><div><img src="img/L07-p20.jpg" alt="07 p.20 symbol table" loading="lazy"><ul>
+<li>收集同維護 <b>ID</b> 嘅資料：Storage（data／heap／stack）、Type、Scope（有效範圍）、Number（value）。</li>
+<li><b>Information is added and used by all phases.</b> Debugger 都會用。</li></ul></div></details>
+<details class="shot"><summary>Slide 07 p.21–23：Front end／Back end、Phases vs Passes、Tools</summary><div><img src="img/L07-p21.jpg" alt="07 p.21 front end back end" loading="lazy"><img src="img/L07-p22.jpg" alt="07 p.22 phases vs passes" loading="lazy"><img src="img/L07-p23.jpg" alt="07 p.23 compiler tools" loading="lazy"><ul>
+<li>p.21：藍框上半（到 Intermediate Code Generator）= <b>Front End</b>；Code Optimizer + Code Generator = <b>Back End</b>。</li>
+<li>p.22：Passes = 掃過程式嘅次數（語言愈複雜 pass 愈多）；Phases = 概念上嘅 stage，唔一定完全分開。</li>
+<li>p.23：Lexical → lex, flex；Syntax → yacc, bison；其他 phase 冇列工具。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 430 330" role="img" aria-label="compiler phases" style="max-width:430px">
+<defs><marker id="c2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<text x="215" y="16" text-anchor="middle" font-size="12" class="small">position := initial + rate * 60</text>
+<g font-size="12">
+<rect x="120" y="24" width="190" height="30" rx="6" class="fmap"/><text x="215" y="44" text-anchor="middle">1 Lexical analyzer</text>
+<rect x="120" y="70" width="190" height="30" rx="6" class="fmap"/><text x="215" y="90" text-anchor="middle">2 Syntax analyzer (parser)</text>
+<rect x="120" y="116" width="190" height="30" rx="6" class="fmap"/><text x="215" y="136" text-anchor="middle">3 Semantic analyzer</text>
+<rect x="120" y="162" width="190" height="30" rx="6" class="fmap"/><text x="215" y="182" text-anchor="middle">4 Intermediate code gen</text>
+<rect x="120" y="208" width="190" height="30" rx="6" class="facc"/><text x="215" y="228" text-anchor="middle">5 Code optimizer</text>
+<rect x="120" y="254" width="190" height="30" rx="6" class="facc"/><text x="215" y="274" text-anchor="middle">6 Code generator</text>
+<rect x="4" y="140" width="92" height="40" rx="6" class="fshuf"/><text x="50" y="157" text-anchor="middle" font-size="11">Symbol-table</text><text x="50" y="171" text-anchor="middle" font-size="11">manager</text>
+<rect x="334" y="140" width="92" height="40" rx="6" class="fshuf"/><text x="380" y="164" text-anchor="middle" font-size="11">Error handler</text>
+</g>
+<g><line x1="215" y1="54" x2="215" y2="68" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="100" x2="215" y2="114" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="146" x2="215" y2="160" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="192" x2="215" y2="206" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="238" x2="215" y2="252" class="arr" marker-end="url(#c2a)"/><line x1="215" y1="284" x2="215" y2="300" class="arr" marker-end="url(#c2a)"/></g>
+<text x="215" y="316" text-anchor="middle" font-size="12" class="small">target program（MOVF、MULF…）</text>
+<g class="dash"><line x1="96" y1="160" x2="120" y2="39"/><line x1="96" y1="160" x2="120" y2="269"/><line x1="334" y1="160" x2="310" y2="39"/><line x1="334" y1="160" x2="310" y2="269"/></g>
+<text x="318" y="64" font-size="11" class="small">tokens</text><text x="318" y="110" font-size="11" class="small">parse tree</text><text x="318" y="204" font-size="11" class="small">IR (TAC)</text>
+</svg><figcaption>藍 = front end，橙 = back end，黃 = 貫穿所有 phase（虛線只畫頭尾，實際每個 phase 都連）</figcaption></figure>
+<span class="lab eg">例子（同 slide 一樣）</span>
+<div class="tw"><table class="nostack"><tr><th>Phase</th><th>Output</th></tr>
+<tr><td>Lexical</td><td><code>id1 := id2 + id3 * 60</code>（ID、Operator、NUM）</td></tr>
+<tr><td>Syntax</td><td>Tree：<code>:=(id1, +(id2, *(id3, 60)))</code></td></tr>
+<tr><td>Semantic</td><td>60 包一層 <code>inttoreal</code></td></tr>
+<tr><td>IR</td><td>temp1 := inttoreal(60) … id1 := temp3</td></tr>
+<tr><td>Optimize</td><td>temp1 := id3 * 60.0；id1 := id2 + temp1</td></tr>
+<tr><td>Code gen</td><td>MOVF／MULF／ADDF</td></tr></table></div>
+<span class="lab trap">易錯</span>
+<ul><li>2024 Q2 配對：<b>register allocation → code generation</b>（唔係 optimization）；<b>dataflow analysis → code optimization</b>；<b>pushdown automata → syntax analysis</b>；<b>regular expression → lexical analysis</b>。</li>
+<li>Type checking 係 <b>semantic</b>，唔係 syntax。</li>
+<li>Symbol table 唔係一個 phase，係所有 phase 共用嘅資料結構。</li></ul>
+</div>
+
+<!-- ============ Card 3 ============ -->
+<div class="concept" id="c3">
+<h3>3. Lexical analysis：token、lexeme、pattern</h3>
+<div class="one"><b>一句講完：</b>Lexical analyzer 由左到右讀 source program 嘅字元，按 <b>pattern</b>（RE）切出 <b>lexeme</b>（實際嗰串字），再標返佢屬邊類 <b>token</b>，交俾 parser。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>Token</b> = 一個 syntactic category（好似英文嘅「名詞、動詞」）：identifier、keyword、number、operator…</li>
+<li><b>Lexeme</b> = input 入面真係出現嘅字串，例如 <code>abc1</code>。</li>
+<li><b>Pattern</b> = 描述 token 長咩樣嘅規則，用 RE 寫，例如「letter followed by letters and digits」。</li>
+<li>點解要 tokens：parser 靠 token 分類工作（keyword 同 identifier 處理唔同）。</li>
+<li>實作兩條路：① 用 <b>Lex</b> 工具；② RE → finite automaton，自己寫程式。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-I p.9：Lexical Analysis（input and output）</summary><div><img src="img/L08a-p09.jpg" alt="08-I p.9 input output" loading="lazy"><ul>
+<li>Source program 係一串字元：<code>if (i == j)\n\tz = 0;\nelse\n\tz = 1;</code>（連 \n、\t）。</li>
+<li>Lexical analyzer 輸出 token 表：keyword <code>if</code>、ID <code>i</code>、Operator <code>==</code>、ID <code>j</code>…</li>
+<li>定義：token 係 <b>a sequence of characters with a collective meaning</b>。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-I p.10–11：What is a token?／Expression 例子</summary><div><img src="img/L08a-p10.jpg" alt="08-I p.10 token" loading="lazy"><img src="img/L08a-p11.jpg" alt="08-I p.11 expression tokens" loading="lazy"><ul>
+<li>p.10：Identifier = letters and digits，starting with a letter；Integer = non-empty string of digits；Keyword = else、if…</li>
+<li>p.11：<code>((48*10) / 12)^3</code> → LP、LP、NUM 48、MPY、NUM 10、RP、DIV、NUM 12、RP、EXP、NUM 3、END $。留意每個 token 有 <b>TokenName + value</b>。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-I p.14 + 08-II p.5：點樣認 token；pattern／lexeme</summary><div><img src="img/L08a-p14.jpg" alt="08-I p.14 two methods" loading="lazy"><img src="img/L08b-p05.jpg" alt="08-II p.5 pattern lexeme" loading="lazy"><ul>
+<li>08-I p.14：第一步用 RE 寫 pattern；第二步兩個方法：<b>Method 1: Lex</b>、<b>Method 2: finite automata（自己寫程式）</b>。</li>
+<li>08-II p.5：<b>pattern</b> = 描述 token 形成嘅規則；<b>lexeme</b> = input 入面符合 pattern 嘅字元序列；配中就認出 token。例子：abc1、A1By 符合 identifier pattern；1A 唔符合。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 420 150" role="img" aria-label="lexer input output" style="max-width:420px">
+<defs><marker id="c3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<rect x="6" y="10" width="408" height="30" rx="6" class="bx"/><text x="210" y="30" text-anchor="middle" font-size="12" class="mono">i f ␣ ( i ␣ = = ␣ j ) \n \t z ␣ = ␣ 0 ;</text>
+<line x1="210" y1="42" x2="210" y2="62" class="arr" marker-end="url(#c3a)"/><text x="220" y="57" font-size="12">lexical analyzer（用 pattern 切）</text>
+<g font-size="12"><rect x="6" y="66" width="62" height="44" rx="6" class="fmap"/><text x="37" y="84" text-anchor="middle">keyword</text><text x="37" y="102" text-anchor="middle" class="mono">if</text>
+<rect x="74" y="66" width="50" height="44" rx="6" class="fmap"/><text x="99" y="84" text-anchor="middle">LP</text><text x="99" y="102" text-anchor="middle" class="mono">(</text>
+<rect x="130" y="66" width="50" height="44" rx="6" class="fmap"/><text x="155" y="84" text-anchor="middle">ID</text><text x="155" y="102" text-anchor="middle" class="mono">i</text>
+<rect x="186" y="66" width="62" height="44" rx="6" class="fmap"/><text x="217" y="84" text-anchor="middle">operator</text><text x="217" y="102" text-anchor="middle" class="mono">==</text>
+<rect x="254" y="66" width="50" height="44" rx="6" class="fmap"/><text x="279" y="84" text-anchor="middle">ID</text><text x="279" y="102" text-anchor="middle" class="mono">j</text>
+<rect x="310" y="66" width="104" height="44" rx="6" class="bx"/><text x="362" y="92" text-anchor="middle">…（空白丟走）</text></g>
+<text x="210" y="134" text-anchor="middle" font-size="12" class="small">上行 = token（類別），下行 = lexeme（實際字串）→ 交俾 parser</text>
+</svg><figcaption>Whitespace、\n、\t 唔會變 token（scan_tokens.l 第 6 條 rule 直接丟走）</figcaption></figure>
+<span class="lab trap">易錯</span>
+<ul><li>Token ≠ lexeme：<code>count</code> 係 lexeme，ID 係 token。</li>
+<li>Lexical analysis 輸出係 tokens（唔係 parse tree）；input 係字元（唔係 tokens）。</li></ul>
+</div>
+
+<!-- ============ Card 4 ============ -->
+<div class="concept" id="c4">
+<h3>4. Alphabet、string、language 同佢哋嘅運算</h3>
+<div class="one"><b>一句講完：</b>Alphabet Σ 係有限個符號；string 係由 Σ 砌成嘅有限序列；language 係一堆 string（Σ* 嘅子集），所以可以做 union、concatenation、Kleene closure、positive closure。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>ε = empty string，|ε| = 0。Σ* = 所有 string（包括 ε）。</li>
+<li>\(L \cup M\)（又寫 L|M、L+M）；\(LM\)（串連，好似乘數）；\(L^* = \bigcup_{i\ge0} L^i\)（0 次或以上）；\(L^+ = \bigcup_{i\ge1} L^i\)（1 次或以上）。</li>
+<li><b>優先次序：Kleene closure ≻ concatenation ≻ union</b>（好似 指數 ≻ 乘 ≻ 加）。</li>
+<li>∅、{ε}、Σ、Σ* 全部都係 language；∅ ≠ {ε}。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-II p.10：Operations on languages</summary><div><img src="img/L08b-p10.jpg" alt="08-II p.10 operations table" loading="lazy"><ul>
+<li>Union：\(L\cup M = \{s \mid s\in L \text{ or } s\in M\}\)，寫法 L∪M、L|M、L+M。</li>
+<li>Concatenation：\(LM = \{st \mid s\in L, t\in M\}\)，寫法 LM 或 L·M。</li>
+<li>Kleene closure \(L^*\)：i 由 0 開始（包 ε）；Positive closure \(L^+\)：i 由 1 開始。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.11：Precedence</summary><div><img src="img/L08b-p11.jpg" alt="08-II p.11 precedence" loading="lazy"><ul>
+<li>Kleene closure ≻ concatenation ≻ union，例子 \(\{1\}|\{2\}\{3\}^*\) = 1，或者 2 後面跟 0 個或以上 3。</li>
+<li>類比：exponentiation ≻ multiplication ≻ addition，即 \(1 + 2\times3^2\)。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.13：例子 L = {a, b}、M = {a, bb}</summary><div><img src="img/L08b-p13.jpg" alt="08-II p.13 examples" loading="lazy"><ul>
+<li>L∪M = {a, b, bb}（a 只寫一次，因為係 set）。</li>
+<li>LM = {aa, abb, ba, bbb}：L 每個 × M 每個，左邊嚟自 L。</li>
+<li>L* = {ε} ∪ {a,b} ∪ {aa,ab,ba,bb} ∪ …；L⁺ 同 L* 一樣但冇 {ε}。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.15：L = letters、D = digits</summary><div><img src="img/L08b-p15.jpg" alt="08-II p.15 letters digits" loading="lazy"><ul>
+<li>L∪D = letters 同 digits；LD = 一個 letter 跟一個 digit；L⁴ = 所有 4 個字母嘅 string。</li>
+<li><b>L(L|D)*</b> = letter 開頭，之後 letters／digits 任意 → 即係 identifier（2024 Q5 答案）。</li>
+<li>D⁺ = 一個或以上 digits。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 400 110" role="img" aria-label="precedence ladder" style="max-width:400px">
+<rect x="10" y="20" width="110" height="60" rx="8" class="facc"/><text x="65" y="46" text-anchor="middle" font-size="14" font-weight="700">*  ⁺</text><text x="65" y="66" text-anchor="middle" font-size="12">最先（closure）</text>
+<rect x="145" y="20" width="110" height="60" rx="8" class="fshuf"/><text x="200" y="46" text-anchor="middle" font-size="14" font-weight="700">串連 ab</text><text x="200" y="66" text-anchor="middle" font-size="12">第二</text>
+<rect x="280" y="20" width="110" height="60" rx="8" class="fmap"/><text x="335" y="46" text-anchor="middle" font-size="14" font-weight="700">|</text><text x="335" y="66" text-anchor="middle" font-size="12">最後（union）</text>
+<text x="200" y="102" text-anchor="middle" font-size="12" class="small">a|bc* 讀做 a | (b(c*))，唔係 (a|b)c*</text>
+</svg><figcaption>同數學 指數 ≻ 乘 ≻ 加 一樣</figcaption></figure>
+<span class="lab trap">易錯</span>
+<ul><li>\(L^*\) 一定包 ε；\(L^+\) 只會喺 L 本身有 ε 先包 ε。</li>
+<li><code>ab*</code> = a 跟 0 個或以上 b，唔係 (ab)*。</li></ul>
+</div>
+
+<!-- ============ Card 5 ============ -->
+<div class="concept" id="c5">
+<h3>5. Regular expression：定義、例子、regular definition、簡寫</h3>
+<div class="one"><b>一句講完：</b>RE 由三個基本件（ε、單一符號 a）用 union |、concatenation、Kleene star * 三種運算（加括號）砌出嚟；每個 RE r 代表一個 language L(r)，叫 regular set。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>定義：ε 係 RE → {ε}；a ∈ Σ 係 RE → {a}；r、s 係 RE ⇒ (r)|(s)、(r)(s)、(r)*、(r) 都係 RE。</li>
+<li><b>Regular definition</b>：俾 RE 改名，例如 <code>DIGIT → 0|1|…|9</code>、<code>ID → LETTER (LETTER|DIGIT)*</code>。</li>
+<li>簡寫：\(r^+ = rr^*\)、\(r? = r|\varepsilon\)、<code>[a-z]</code>、<code>[0-9]</code>。</li>
+<li>考試技巧：<b>邊界例子</b>試一試（空字串、最短嗰個、重疊位）。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-II p.16：Defining regular expressions</summary><div><img src="img/L08b-p16.jpg" alt="08-II p.16 RE definition" loading="lazy"><ul>
+<li>Rule 1：ε 係 RE，代表 {ε}。Rule 2：單一 symbol a 係 RE，代表 {a}。</li>
+<li>Rule 3：r、s 係 RE ⇒ (r)|(s) → L(r)∪L(s)；(r)(s) → L(r)L(s)；(r)* → (L(r))*；(r) → L(r)。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.18：Examples of regular expressions</summary><div><img src="img/L08b-p18.jpg" alt="08-II p.18 RE examples" loading="lazy"><ul>
+<li>a|b → {a, b}；(a|b)(a|b) → {aa, ab, ba, bb}，亦可寫 aa|ab|ba|bb。</li>
+<li>a* → {ε, a, aa, …}；(a|b)* → 所有 a、b string，亦可寫 <b>(a*b*)*</b>。</li>
+<li>a|a*b → 「a」或者「0 個或以上 a 再跟 b」。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.21、p.23：Pascal identifier、unsigned number</summary><div><img src="img/L08b-p21.jpg" alt="08-II p.21 identifier" loading="lazy"><img src="img/L08b-p23.jpg" alt="08-II p.23 unsigned number" loading="lazy"><ul>
+<li>ID → LETTER (LETTER | DIGIT)*。</li>
+<li>NUM → DIGITS OPTIONAL_FRAC OPTIONAL_EXP；OPTIONAL_FRAC → .DIGITS | ε；OPTIONAL_EXP → (E(+|−|ε)DIGITS) | ε。可配 5230、39.37、6.336E4、1.89E-4。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.25：Notation shorthands</summary><div><img src="img/L08b-p25.jpg" alt="08-II p.25 shorthands" loading="lazy"><ul>
+<li>右邊用簡寫重寫：DIGITS → [0-9]⁺；OPT_FRAC → (.DIGITS)?；OPT_EXP → (E(+|−)?DIGITS)?。</li></ul></div></details>
+<span class="lab pic">圖解：寫 RE 嘅積木</span>
+<div class="tw"><table class="nostack"><tr><th>想講</th><th>RE 積木</th><th>例子（Σ={a,b}）</th></tr>
+<tr><td>任何一個字元</td><td><code>(a|b)</code></td><td></td></tr>
+<tr><td>任何 string（包空）</td><td><code>(a|b)*</code></td><td></td></tr>
+<tr><td>某段可有可無</td><td><code>(x|ε)</code> 或 <code>x?</code></td><td><code>(+|-|ε)</code></td></tr>
+<tr><td>開頭 X 結尾 Y</td><td><code>X(a|b)*Y</code> + 重疊情況</td><td><code>aab|aa(a|b)*ab</code></td></tr>
+<tr><td>恰好 n 個 b</td><td><code>a*ba*b…a*</code></td><td><code>a*ba*ba*ba*</code></td></tr>
+<tr><td>偶數個 a</td><td><code>b*(ab*ab*)*</code></td><td>每圈食兩個 a</td></tr>
+<tr><td>包含子串 w</td><td><code>(a|b)*w(a|b)*</code></td><td></td></tr></table></div>
+<span class="lab trap">易錯</span>
+<ul><li>「aa 開頭、ab 結尾」：<code>aa(a|b)*ab</code> 漏咗 <b>aab</b>（aa 同 ab 共用中間個 a）。正確：<code>aab|aa(a|b)*ab</code>（已用程式窮舉驗證）。</li>
+<li>偶數個 a 包括 <b>0 個</b>，所以 b、bbb、ε 都要接受。</li>
+<li>2025 題目要「mathematical RE」：用 |、*、ε、括號；唔好寫 grep 式 <code>[01]</code>、<code>?</code>，除非肯定接受。</li></ul>
+</div>
+
+<!-- ============ Card 6 ============ -->
+<div class="concept" id="c6">
+<h3>6. Lex：自動生成 lexical analyzer 嘅工具</h3>
+<div class="one"><b>一句講完：</b>你喺 <code>.l</code> 檔寫「RE + 對應 action」，Lex／flex 自動生成一個 C 程式（lex.yy.c／foolex.c），compile 之後就係一個 lexical analyzer。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Lex：Unix 工具，1972 年 M. E. Lesk 同 E. Schmidt（Bell Lab）。Input = Lex language 寫嘅 RE + action；output = C program。</li>
+<li>流程：<code>flex -o foolex.c foo.l</code> → <code>cc -o foolex foolex.c -lfl</code> → <code>./foolex &lt; input</code>。</li>
+<li>通常同 parser generator（<b>yacc</b>）一齊用。</li>
+<li>Rule 次序有意義：keyword rule 寫喺 identifier rule 前面，<code>if</code> 先會認做 KEYWORD。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-II p.28：Lex: a lexical analyzer generator</summary><div><img src="img/L08b-p28.jpg" alt="08-II p.28 Lex" loading="lazy"><ul>
+<li>Input：specification，入面係 Lex language 寫嘅 RE；每條 RE 要配一個 action。</li>
+<li>Output：一個 C 程式，識認出 token 同觸發 action。</li>
+<li>同 parser generator（例如 Yacc）一齊用特別有用。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-II p.29：How does Lex work</summary><div><img src="img/L08b-p29.jpg" alt="08-II p.29 Lex workflow" loading="lazy"><ul>
+<li>foo.l → Lex → foolex.c → cc → foolex（executable）。</li>
+<li>指令：<code>flex -o foolex.c fool.l</code>、<code>cc -o foolex folex.c -lfl</code>（slide 檔名有筆誤，意思一樣）。</li>
+<li>Run：<code>foolex &lt; input</code>，input 係 begin…end 嗰段，輸出 Keyword: begin、Identifier: size、Integer: 10、Float: 3.1415…</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<figure class="fig"><svg viewBox="0 0 430 90" role="img" aria-label="lex workflow" style="max-width:430px">
+<defs><marker id="c6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15202B"/></marker></defs>
+<g font-size="12"><rect x="4" y="25" width="60" height="34" rx="6" class="bx"/><text x="34" y="46" text-anchor="middle" class="mono">foo.l</text>
+<rect x="84" y="25" width="56" height="34" rx="6" class="facc"/><text x="112" y="46" text-anchor="middle">flex</text>
+<rect x="160" y="25" width="76" height="34" rx="6" class="bx"/><text x="198" y="46" text-anchor="middle" class="mono">foolex.c</text>
+<rect x="256" y="25" width="50" height="34" rx="6" class="facc"/><text x="281" y="46" text-anchor="middle">cc</text>
+<rect x="326" y="25" width="100" height="34" rx="6" class="fmap"/><text x="376" y="46" text-anchor="middle">foolex → tokens</text></g>
+<line x1="64" y1="42" x2="82" y2="42" class="arr" marker-end="url(#c6a)"/><line x1="140" y1="42" x2="158" y2="42" class="arr" marker-end="url(#c6a)"/><line x1="236" y1="42" x2="254" y2="42" class="arr" marker-end="url(#c6a)"/><line x1="306" y1="42" x2="324" y2="42" class="arr" marker-end="url(#c6a)"/>
+<text x="215" y="82" text-anchor="middle" font-size="11" class="small">input 檔用 &lt; 餵入 foolex</text>
+</svg></figure>
+<span class="lab eg">例子：Lab10／lecture 嘅 scan_tokens.l（節錄）</span>
+<pre><code>"if"|"else"|"while"|"for"|"int"|…   { printf("[KEYWORD]     %s\n", yytext); }
+[a-zA-Z_][a-zA-Z0-9_]*              { printf("[IDENTIFIER]  %s\n", yytext); }
+[0-9]+(\.[0-9]+)?                   { printf("[NUMBER]      %s\n", yytext); }
+[+\-*/%=&lt;&gt;!]=?|&amp;&amp;|\|\|          { printf("[OPERATOR]    %s\n", yytext); }
+[ \t\n]+                            { /* ignore whitespace */ }
+.                                   { printf("[UNKNOWN]     %s\n", yytext); }</code></pre>
+<ul><li><code>yytext</code> = 啱啱配中嘅 lexeme。</li><li>Identifier pattern <code>[a-zA-Z_][a-zA-Z0-9_]*</code> 就係 C identifier（2025 B.3.1 grep 題用同一個意思）。</li></ul>
+<span class="lab trap">易錯</span>
+<ul><li>Lex 生成嘅係 <b>C source</b>，唔係 executable，仲要 cc compile（連 <code>-lfl</code>）。</li>
+<li>Lex 做 lexical；yacc／bison 做 syntax。</li></ul>
+</div>
+
+<!-- ============ Card 7 ============ -->
+<div class="concept" id="c7">
+<h3>7. Finite automaton（一）：NFA、transition graph／table、ε-transition</h3>
+<div class="one"><b>一句講完：</b>NFA 係一部「讀 string 嘅機器」，由 5 樣嘢組成 (Σ, S, s₀, F, move)；同一個 state 讀同一個字可以去幾個 state，亦可以唔讀字就行 ε。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Σ input alphabet；S states；s₀ start state；F ⊆ S accepting states；move：(state, symbol) → <b>一組</b> states。</li>
+<li>畫法：圓圈 = state；start 有箭咀入；accepting = <b>雙圈</b>；箭咀上寫 input。</li>
+<li>Transition table：行 = state，列 = input，格入面係 <b>集合</b>，例如 {0, 1}。</li>
+<li>Recognizer：input string x，答 yes（x∈L）或 no。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.9：NFA 5 個組成部分</summary><div><img src="img/L08c-p09.jpg" alt="08-III p.9 NFA definition" loading="lazy"><ul>
+<li>(Σ, S, s₀, F, move)：input alphabet、set of states、start state、set of accepting states（F ⊆ S）、transition function。</li>
+<li>move 將 state-symbol pair 對應去 <b>sets of states</b>（呢點係 NFA 同 DFA 嘅分別）。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.10、p.12：Transition graph 畫法 + 例子</summary><div><img src="img/L08c-p10.jpg" alt="08-III p.10 transition graph" loading="lazy"><img src="img/L08c-p12.jpg" alt="08-III p.12 examples 1*0 (1|0)*10" loading="lazy"><ul>
+<li>p.10：state（圓）、start state（有 start 箭咀）、accepting state（雙圈）、transition（箭咀 + 字）。只接受 "1" 嘅 FA：start → (1) → 雙圈。</li>
+<li>p.12：第一部 = <b>1*0</b>（0 自環 1，讀 0 去 accepting）；第二部 = <b>(1|0)*10</b>（0 自環 0 同 1，之後 1 再 0）。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.13：State transition table</summary><div><img src="img/L08c-p13.jpg" alt="08-III p.13 transition table" loading="lazy"><ul>
+<li>左邊 NFA：0 讀 a 可以留喺 0 或者去 1 ⇒ 表格 (0, a) = <b>{0, 1}</b>；(0, b) = {0}；(1, b) = {2}。</li>
+<li>空格 = 冇 transition。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.15：ε-transition，NFA accepting 00*|11*</summary><div><img src="img/L08c-p15.jpg" alt="08-III p.15 epsilon NFA" loading="lazy"><ul>
+<li>ε-transition：唔讀任何 input 就由一個 state 跳去另一個。</li>
+<li>例子：1 用 ε 分兩條路：上面 2 -0→ 4（4 自環 0）= 00*；下面 3 -1→ 5（5 自環 1）= 11*。所以成部 = <b>00*|11*</b>。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+{{INC:svg/nfa0011.svg}}
+<span class="lab trap">易錯</span>
+<ul><li>NFA 嘅表格格入面係 <b>集合</b>；DFA 嘅表格格入面係 <b>一個</b> state。</li>
+<li>Accepting state 用雙圈，唔係粗線圈；冇 start 箭咀會被扣分。</li></ul>
+</div>
+
+<!-- ============ Card 8 ============ -->
+<div class="concept" id="c8">
+<h3>8. Finite automaton（二）：DFA、table implementation、模擬 DFA</h3>
+<div class="one"><b>一句講完：</b>DFA 係 NFA 嘅特例：每個 state 每個 input <b>只有一條</b> transition，而且<b>冇 ε</b>；所以可以用一張表 + 一個 while loop 直接實作。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>NFA：易由 RE 生成，但難實作（要同時追幾個 state）。DFA：易生成亦易認（recognize）。</li>
+<li>Table-driven：<code>s := move(s, c)</code> 一路做到 eof，最後 s ∈ F 就答 yes。</li>
+<li>Misc 3 p.27 + lecture <code>dfa.c</code>：用 switch-case 模擬認 <b>ab*</b> 嘅 DFA，'f' = failure state。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.17–18：DFA 定義；NFA vs DFA</summary><div><img src="img/L08c-p17.jpg" alt="08-III p.17 DFA" loading="lazy"><img src="img/L08c-p18.jpg" alt="08-III p.18 NFA vs DFA (a|b)*abb" loading="lazy"><ul>
+<li>p.17：DFA = One transition per input per state + No ε-transitions。圖中 NFA 0 讀 a 有兩條路、仲有 ε，DFA 版打晒交叉。</li>
+<li>p.18：NFA 可能去幾個 state 之一；DFA 只去一個決定咗嘅 state；NFA 冇 input 都可以因 ε 郁，DFA 唔會。上圖 NFA 同下圖 DFA 都認 (a|b)*abb。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.19：Table implementation of DFA</summary><div><img src="img/L08c-p19.jpg" alt="08-III p.19 DFA table" loading="lazy"><ul>
+<li>DFA S、T、U（U accepting）。表：S 讀 a→T、b→U；T 讀 a→T、b→U；U 讀 a→T、b→U。</li>
+<li>即係：最後一個字係 b 就 accept。驗證：aaaa ✗、bbb ✓、abababb ✓、aaaaaab ✓、babaaaa ✗、bbbbbba ✗。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.20：Algorithm: Simulating a DFA</summary><div><img src="img/L08c-p20.jpg" alt="08-III p.20 simulate DFA" loading="lazy"><ul>
+<li><code>s := s0; c := nextchar; while c ≠ eof do s := move(s,c); c := nextchar; end; if s ∈ F return "yes" else "no"</code>。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.27：Simulating DFA（ab*）</summary><div><img src="img/M3-p27.jpg" alt="Misc 3 p.27 DFA ab*" loading="lazy"><ul>
+<li>State 0 讀 a → 1（accepting）；1 讀 b 留喺 1。其他情況去 failure。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+{{INC:svg/dfaabstar.svg}}
+<span class="lab eg">例子：dfa.c 核心（lecture 檔案，已用 gcc 跑過）</span>
+<pre><code>char cur_state = '0';            /* '0', '1' success, 'f' failure */
+while (input != '\0') {
+    switch (cur_state) {
+    case '0': cur_state = (input == 'a') ? '1' : 'f'; break;
+    case '1': cur_state = (input == 'b') ? '1' : 'f'; break;
+    case 'f': cur_state = 'f'; break;
+    }
+    input = buf[++i];
+}
+printf(cur_state == '1' ? "success!\n" : "failure!\n");</code></pre>
+<p>輸入 <code>abbb</code> → success；<code>ba</code> → failure；<code>a</code> → success（b* 可以 0 個）。</p>
+<span class="lab trap">易錯</span>
+<ul><li>DFA 可以「冇 transition」（例如 'f' 嘅情況）——慣例係補一個 dead state（slide 叫 <b>DUMP</b>），唔補都唔算錯，但要講明 ∅。</li></ul>
+</div>
+
+<!-- ============ Card 9 ============ -->
+<div class="concept" id="c9">
+<h3>9. RE → NFA（一）：08-III 嘅簡化規則（逐層拆）</h3>
+<div class="one"><b>一句講完：</b>將成條 RE 寫喺一條箭咀上，然後逐層拆：AB 拆做兩條串住嘅箭咀；A|B 拆做兩條平行箭咀；A* 拆做 ε 入一個有 A 自環嘅 state 再 ε 出。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>(a) <b>AB</b>：i —A→ k —B→ j。</li>
+<li>(b) <b>A|B</b>：i 到 j 兩條箭咀，一條 A，一條 B。</li>
+<li>(c) <b>A*</b>：i —ε→ k，k 自環 A，k —ε→ j。</li>
+<li>拆到每條箭咀只剩一個字元為止。呢個方法畫出嚟嘅 NFA 細過 Thompson。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.22：RE → NFA 基本規則</summary><div><img src="img/L08c-p22.jpg" alt="08-III p.22 elementary rules" loading="lazy"><ul>
+<li>(a) AB：中間加一個 state k。(b) A|B：兩條平行邊。(c) A*：i、k、j 三個 state，k 有 A 自環，兩邊用 ε 連。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.24：例子 (ab)*(a*|b*)(ba)*</summary><div><img src="img/L08c-p24.jpg" alt="08-III p.24 example" loading="lazy"><ul>
+<li>第 1 步：一條箭咀寫成條 RE。第 2 步：按 concat 拆做三段 (ab)*、a*|b*、(ba)*。</li>
+<li>第 3 步：每段用 (c)/(b) 拆。最後：0 —ε→ 1（1↔2 行 a、b 即 (ab)*）—ε→ 3 → {4 自環 a、5 自環 b} → 6 —ε→ 7（7↔8 行 b、a 即 (ba)*）—ε→ 9（accepting）。</li></ul></div></details>
+<span class="lab pic">圖解：三條規則</span>
+<div class="grid2"><div><b>(a) AB</b>{{INC:svg/ruleAB.svg}}</div><div><b>(b) A|B</b>{{INC:svg/ruleAorB.svg}}</div></div>
+<b>(c) A*</b>{{INC:svg/ruleAstar.svg}}
+<span class="lab eg">例子：b(a|b)*bab（2017s1 Q4）</span>
+<p>拆：b ·(a|b)*· b · a · b → 0 —b→ 1，1 用 (c) 變 1 —ε→ 2（2 自環 a、b）—ε→ 3，3 —b→ 4 —a→ 5 —b→ 6（accepting）。考試可以再簡化：將 ε 收埋，1 自環 a,b，再 1 —b→ … 見第四部分。</p>
+<span class="lab trap">易錯</span>
+<ul><li>A* 一定要有入口 ε 同出口 ε（或者等價嘅簡化）；直接喺 i 自環 A 再接 B，會令「AB 之後再 A」都被接受（例如 a*b 變錯）。</li></ul>
+</div>
+
+<!-- ============ Card 10 ============ -->
+<div class="concept" id="c10">
+<h3>10. RE → NFA（二）：Thompson's construction</h3>
+<div class="one"><b>一句講完：</b>Thompson 每個 sub-expression 都砌一個「一個 start、一個 accepting」嘅小 NFA，再用 ε 駁埋：| 開叉再匯合，串連將前一個嘅 accepting 同後一個嘅 start 合併，* 加返轉頭同略過嘅 ε。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>ε：i —ε→ f。a：i —a→ f。</li>
+<li>s|t：新 start 用 ε 去 N(s)、N(t) 嘅 start；兩個 accepting 用 ε 去新 accepting。</li>
+<li>st：N(s) 嘅 accepting <b>同</b> N(t) 嘅 start 合併。</li>
+<li>s*：新 i —ε→ N(s)，N(s) 尾 —ε→ N(s) 頭（重複），N(s) 尾 —ε→ f，仲有 i —ε→ f（0 次）。</li>
+<li>Lecture 例子 (a|b)*abb 出到 0–10 共 11 個 state（同 2017 Q6、slide p.35 一樣）。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.41：Thompson's construction 算法</summary><div><img src="img/L08c-p41.jpg" alt="08-III p.41 Thompson" loading="lazy"><ul>
+<li>Input：RE r；Output：NFA N 接受 L(r)。</li>
+<li>Rule 1 ε、Rule 2 a；Rule 3 四個情況：a) s|t、b) st（The accepting state of s and the start state of t are merged）、c) s*、d) (s) 就係 N(s) 本身。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.46：例子 (a|b)*abb 嘅砌法</summary><div><img src="img/L08c-p46.jpg" alt="08-III p.46 Thompson example" loading="lazy"><ul>
+<li>先砌 a（2→3）、b（4→5）；再砌 a|b（1→{2,4}，{3,5}→6）；再加 * 變 (a|b)*（0→1、6→1、6→7、0→7）。</li>
+<li>之後串 a、b、b 就得到 7 —a→ 8 —b→ 9 —b→ 10（slide p.35 嗰部）。</li></ul></div></details>
+<span class="lab pic">圖解</span>
+<div class="grid2"><div><b>ε</b>{{INC:svg/thEps.svg}}</div><div><b>a</b>{{INC:svg/thA.svg}}</div></div>
+{{INC:svg/thOr.svg}}
+{{INC:svg/thCat.svg}}
+{{INC:svg/thStar.svg}}
+<span class="lab trap">易錯</span>
+<ul><li>Thompson 嘅 s* 有 <b>兩條</b> 額外 ε：返轉頭（N(s) 尾→頭）同略過（i→f）。漏咗略過 ⇒ 唔接受 ε。</li>
+<li>考試冇指定方法就兩種都得；指定「without ε-transitions」就唔可以用 Thompson。</li></ul>
+</div>
+
+<!-- ============ Card 11 ============ -->
+<div class="concept" id="c11">
+<h3>11. NFA → DFA：ε-closure、move、subset construction</h3>
+<div class="one"><b>一句講完：</b>DFA 嘅每個 state 代表「NFA 而家可能身處嘅一組 state」；由 ε-closure(start) 開始，對每個 input 計 ε-closure(move(T, a))，有新集合就加，直到冇新為止。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>ε-closure(s)</b> = s 自己 + 只行 ε 可以去到嘅所有 state（處理「冇 ε」要求）。</li>
+<li><b>move(T, a)</b> = T 入面任何 state 讀一個 a 可以去嘅 state（處理「一個 input 一條路」要求）。</li>
+<li>U = ε-closure(move(T, a))；U 未出現過就加入 Dstates；Dtran[T, a] = U。</li>
+<li><b>U 包含任何 NFA accepting state ⇒ U 係 DFA accepting state。</b></li>
+<li>2025 表格式：<code>ε-closure | a | b</code>，起始 → ，accepting ◎。Slide 表格式：<code>I | I_a | I_b</code>。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Slide 08-III p.33：NFA to DFA 兩個要求</summary><div><img src="img/L08c-p33.jpg" alt="08-III p.33 two requirements" loading="lazy"><ul>
+<li>ε-closure(s)：所有由 s 行 ε 可以到嘅 state → 滿足 DFA「冇 ε」。</li>
+<li>將「一個 state 讀一個 symbol 可以去嘅所有 state」當做一個 state → 滿足 DFA「每個 input 一條路」。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.34：NFA → DFA Conversion Algorithm</summary><div><img src="img/L08c-p34.jpg" alt="08-III p.34 algorithm" loading="lazy"><ul>
+<li>T0 = ε-closure(s0)，unmarked；Dstates = {T0}。</li>
+<li>For 每個 unmarked T：mark T；for 每個 input a：U = ε-closure(move(T, a))；U 唔喺 Dstates 就加入（unmarked）；Dtran(T, a) = U。</li>
+<li>旁註：T0／U 包含 N 嘅 accepting state ⇒ 係 D 嘅 accepting state。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.26、p.27、p.30：(ab)*(a*|b*)(ba)* 嘅表 → 改名 → DFA 圖</summary><div><img src="img/L08c-p26.jpg" alt="08-III p.26 I Ia Ib table" loading="lazy"><img src="img/L08c-p27.jpg" alt="08-III p.27 renamed" loading="lazy"><img src="img/L08c-p30.jpg" alt="08-III p.30 DFA graph" loading="lazy"><ul>
+<li>p.26：I 欄第一行 → ◎{0,1,3,4,5,6,7,9}（包含 9 所以 ◎）；I_a = {2,4,6,7,9}；I_b = {5,6,7,8,9}；…最後 {8} 冇 ◎。（我用程式跑過，7 個集合同 slide 完全一樣。）</li>
+<li>p.27：將集合改名 0–6：→◎0、◎1…◎5、6（{8}）。</li>
+<li>p.30：照表畫 DFA：0 a→1、b→2；1 a→3、b→4；…</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.32：00*|11*（T1、T2、T3、DUMP）</summary><div><img src="img/L08c-p32.jpg" alt="08-III p.32 DUMP example" loading="lazy"><ul>
+<li>T1 = ε-closure(s1) = {s1, s2, s3}；ε-closure(move(T1,0)) = {s4} = T2；ε-closure(move(T1,1)) = {s5} = T3。</li>
+<li>move(T2,1)、move(T3,0) 冇嘢 ⇒ <b>DUMP</b>（dead state），DUMP 讀 0、1 都留喺 DUMP。</li>
+<li>紅字：An accepting state is a state containing at least one accepting state of the NFA。</li></ul></div></details>
+<details class="shot"><summary>Slide 08-III p.37：(a|b)*abb → T1…T5 + transition table</summary><div><img src="img/L08c-p37.jpg" alt="08-III p.37 T1-T5" loading="lazy"><ul>
+<li>T1 = ε-closure(0) = {0,1,2,4,7}；move(T1,a) = {3,8} → T2 = {1,2,3,4,6,7,8}；move(T1,b) = {5} → T3 = {1,2,4,5,6,7}。</li>
+<li>T2 讀 b → {5,9} → T4；T4 讀 b → {5,10} → T5（含 10 ⇒ accepting，紅色）。</li>
+<li>Transition table：T1 a→T2 b→T3；T2 a→T2 b→T4；T3 a→T2 b→T3；T4 a→T2 b→T5；T5 a→T2 b→T3。</li></ul></div></details>
+<span class="lab pic">圖解：流程</span>
+<div class="mflow"><div class="mfcol"><div class="mfh">① 起點</div><div class="fb hl2">A = ε-closure(s₀)</div><div class="fb">寫第一行，加 →</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">② 每格</div><div class="fb">move(T, a)：行一步 a</div><div class="fb hl2">再 ε-closure：行晒 ε</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">③ 新集合？</div><div class="fb">未見過 ⇒ 開新一行（B、C…）</div><div class="fb">見過 ⇒ 用返舊名</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">④ 收尾</div><div class="fb ac2">含 NFA accepting ⇒ ◎</div><div class="fb">∅ ⇒ dead state／留空</div></div></div>
+{{INC:svg/dfa0011.svg}}
+<span class="lab trap">易錯</span>
+<ul><li>先 move <b>再</b> ε-closure；唔好淨係 move 完就停（漏 ε 會少 state，accepting 判斷錯）。</li>
+<li>Start state 都要做 ε-closure：2025 題 A = {1,2,3}，唔係 {1}。</li>
+<li>ε-closure 包自己：ε-closure(4) 一定有 4。</li></ul>
+</div>
+
+<!-- ============ Card 12 ============ -->
+<div class="concept" id="c12">
+<h3>12. DFA 最多有幾多個 state？\(2^N\)</h3>
+<div class="one"><b>一句講完：</b>DFA 每個 state 係 NFA states 嘅一個子集；N 個元素有 \(2^N\) 個子集，所以 DFA 最多 \(2^N\) 個 state。</div>
+<div class="key"><b>一分鐘重點</b><ul><li>上限唔代表一定咁多；實際通常少好多（只計 reachable 嘅子集）。</li><li>包埋 ∅（dead state）都喺 \(2^N\) 之內。</li></ul></div>
+<details class="shot"><summary>Slide 08-III p.38：States of DFA obtained from NFA</summary><div><img src="img/L08c-p38.jpg" alt="08-III p.38 2^N" loading="lazy"><ul>
+<li>NFA 任何時候可能喺好幾個 state；N 個 state 就係某個子集。</li><li>Given a set of N elements, it has \(2^N\) subsets ⇒ DFA 最多 \(2^N\) states。</li></ul></div></details>
+<span class="lab eg">例子</span><p>2025 NFA 有 6 個 state ⇒ 上限 \(2^6 = 64\)；實際只有 3 個（A、B、C）。</p>
+<span class="lab trap">易錯</span><ul><li>係 \(2^N\)，唔係 \(N^2\)。</li></ul>
+</div>
+
+<!-- ============ Card 13 ============ -->
+<div class="concept" id="c13">
+<h3>13. ε-NFA → 冇 ε 嘅 NFA（2024 Q11）<span class="tag t-know">slides 冇正式教</span></h3>
+<div class="one"><b>一句講完：</b>對每個 state q：新 transition δ'(q, a) = ε-closure(move(ε-closure(q), a))；如果 ε-closure(q) 包含 accepting state，q 都變 accepting；最後刪晒所有 ε 箭咀。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>同 subset construction 嘅計法一樣（都係 ε-closure + move），分別係：<b>state 數唔變</b>，結果仍然係 NFA（一格可以係集合）。</li>
+<li>三步：① 每個 state 計 ε-closure；② 每個 state、每個 input 計 δ'；③ 決定邊啲係 accepting。</li>
+<li>出處：08-III 只教 ε-closure 同 NFA→DFA；去 ε 係 2024（SAXENA 出題）嘅題型，方法係標準教科書做法。</li></ul></div>
+<span class="lab pic">圖解</span>
+<div class="grid2"><div>{{INC:svg/epsBefore.svg}}</div><div>{{INC:svg/epsAfter.svg}}</div></div>
+<span class="lab eg">例子</span><p>完整計法見 <a href="#p24">第四部分 2024 Q11</a>（已用程式驗算）。</p>
+<span class="lab trap">易錯</span><ul><li>Accepting 要睇 <b>ε-closure(q)</b>，唔係淨係睇 q 本身：2024 Q11 入面 q0、q1、q2 都因為可以 ε 去 q3 而變 accepting。</li></ul>
+</div>
+
+<!-- ============ Card 14 ============ -->
+<div class="concept" id="c14">
+<h3>14. Intermediate code：Three-Address Code（TAC）同 symbol table</h3>
+<div class="one"><b>一句講完：</b>TAC 每條 instruction 右邊最多一個 operator（x = y op z），長嘅 expression 要拆開用 compiler 生成嘅 temporary（t1、t2…）；每個名嘅資料（type、scope、storage）放喺 symbol table。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li>Address 三種：<b>name</b>（換成指去 symbol-table entry 嘅 pointer）、<b>constant</b>、<b>compiler-generated temporary</b>。</li>
+<li>Instruction 九種：x = y op z；x = op y；copy x = y；goto L；if x goto L／ifFalse x goto L；if x relop y goto L；param／call p, n；x = y[i]、x[i] = y；x = &amp;y、x = *y、*x = y。</li>
+<li>例：x + y * z ⇒ <code>t1 = y * z</code>、<code>t2 = x + t1</code>。</li>
+<li>Symbol table：lexer 遇到 ID 就入表；parser／semantic 加 type、scope；IR 生成時用 entry pointer 代替名；code gen 用 storage 決定 address。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Misc 3 p.15：TAC 嘅直覺</summary><div><img src="img/M3-p15.jpg" alt="Misc 3 p.15 TAC intuition" loading="lazy"><ul>
+<li>At most one operator on the right side；No build-up arithmetic expressions。</li><li>x + y * z → t1 = y * z；t2 = x + t1。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.16：Address 三種</summary><div><img src="img/M3-p16.jpg" alt="Misc 3 p.16 addresses" loading="lazy"><ul>
+<li>1. Name（換成 symbol-table entry 嘅 pointer）2. Constant 3. Compiler-generated temporary（對 optimization 特別有用）。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.17–18：Instruction 九種</summary><div><img src="img/M3-p17.jpg" alt="Misc 3 p.17 instructions 1-6" loading="lazy"><img src="img/M3-p18.jpg" alt="Misc 3 p.18 instructions 7-9" loading="lazy"><ul>
+<li>p.17：1 x = y op z；2 x = op y；3 copy（x = y）；4 unconditional jump；5 if x goto L／if False x goto L；6 if x relop y goto L（relop：&gt;、&lt;、&gt;=、&lt;=、==、!=）。</li>
+<li>p.18：7 param x1…param xn；call p, n（或 y = call p, n）；8 x = y[i]、x[i] = y；9 x = &amp;y、x = *y、*x = y。</li></ul></div></details>
+<span class="lab pic">圖解：tree → TAC</span>
+<figure class="fig"><svg viewBox="0 0 420 170" role="img" aria-label="tree to TAC" style="max-width:420px">
+<g class="ln"><line x1="90" y1="30" x2="50" y2="70"/><line x1="90" y1="30" x2="130" y2="70"/><line x1="130" y1="80" x2="95" y2="120"/><line x1="130" y1="80" x2="165" y2="120"/></g>
+<g font-size="13"><circle cx="90" cy="24" r="14" class="facc"/><text x="90" y="29" text-anchor="middle">+</text>
+<text x="50" y="85" text-anchor="middle">x</text><circle cx="130" cy="76" r="14" class="facc"/><text x="130" y="81" text-anchor="middle">*</text>
+<text x="95" y="135" text-anchor="middle">y</text><text x="165" y="135" text-anchor="middle">z</text></g>
+<rect x="230" y="40" width="180" height="76" rx="8" class="fmap"/>
+<text x="245" y="68" font-size="13" class="mono">t1 = y * z</text><text x="245" y="96" font-size="13" class="mono">t2 = x + t1</text>
+<text x="320" y="140" text-anchor="middle" font-size="11" class="small">由下而上：先做深嘅 *，結果交俾 +</text>
+</svg></figure>
+<span class="lab trap">易錯</span><ul><li>TAC 唔准 <code>t = x + y * z</code>（兩個 operator）。</li><li>Symbol table 唔係淨係 lexical 用：<b>all phases</b> 都 add／use。</li></ul>
+</div>
+
+<!-- ============ Card 15 ============ -->
+<div class="concept" id="c15">
+<h3>15. Code optimization 同 code generation（+ 2024 嘅 SSA、strength reduction 識認）</h3>
+<div class="one"><b>一句講完：</b>IR 一定有冗餘（為咗清楚同語言結構），所以 optimizer 用 CSE、copy propagation、dead code elimination、constant folding、code motion 去走冗餘；code generator 再處理 instruction 揀選、register allocation／assignment、evaluation order。</div>
+<div class="key"><b>一分鐘重點</b><ul>
+<li><b>Common subexpression elimination</b>：同一個式計兩次（4*i）⇒ 用返第一次結果。</li>
+<li><b>Copy propagation</b>：<code>a = t</code> 之後用 a 嘅地方直接用 t。</li>
+<li><b>Dead code elimination</b>：例如已知 debug == FALSE，<code>if (debug) print…</code> 刪走。</li>
+<li><b>Constant folding</b>：compile time 已知係常數就直接換做結果。</li>
+<li><b>Code motion</b>（= loop-invariant code motion）：loop 入面唔變嘅計算搬去 loop 前。</li>
+<li>Code generation 問題：input（IR + symbol table）、target（RISC：多 register、三 address；CISC：少 register、兩 address、多 addressing mode）、<b>register allocation（揀邊啲 variable 入 register）vs assignment（揀邊個 register）</b>、evaluation order；最優解係 <b>NP-complete</b>。</li>
+<li>識認級（slides 冇）：<b>strength reduction</b> = 用平啲嘅運算代替貴嘅（乘 → 加）；<b>SSA</b> = 每個 variable 只賦值一次（x1、x2…）。</li></ul></div>
+<span class="lab">Slide 原文</span>
+<details class="shot"><summary>Misc 3 p.19：Common subexpression elimination</summary><div><img src="img/M3-p19.jpg" alt="Misc 3 p.19 CSE" loading="lazy"><ul>
+<li>左邊 t6 = 4*i 同 t7 = 4*i 一樣；t8 = 4*j 同 t10 = 4*j 一樣。</li><li>右邊：刪走 t7、t10，用返 t6、t8（a[t6] = t9、a[t8] = x）。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.20：Copy propagation</summary><div><img src="img/M3-p20.jpg" alt="Misc 3 p.20 copy propagation" loading="lazy"><ul>
+<li>a = d + e、b = d + e、c = d + e ⇒ 先 t = d + e，之後 a = t、b = t、c = t。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.21–22：Dead code、constant folding、code motion</summary><div><img src="img/M3-p21.jpg" alt="Misc 3 p.21 dead code constant folding" loading="lazy"><img src="img/M3-p22.jpg" alt="Misc 3 p.22 code motion" loading="lazy"><ul>
+<li>p.21：3. Dead code（debug == FALSE ⇒ if (debug) print 刪走）；4. Constant folding（式嘅值係常數就換做常數）。</li>
+<li>p.22：5. Code motion：<code>while (i &lt; limit * 2.5)</code> ⇒ <code>t = limit * 2.5; while (i &lt; t)</code>。</li></ul></div></details>
+<details class="shot"><summary>Misc 3 p.24–25：Issues related to code generation</summary><div><img src="img/M3-p24.jpg" alt="Misc 3 p.24 codegen issues 1-2" loading="lazy"><img src="img/M3-p25.jpg" alt="Misc 3 p.25 codegen issues 3-4" loading="lazy"><ul>
+<li>p.24：1. Input = IR + symbol table（IR 可以係 TAC、VM code、postfix、syntax tree）；2. Target program：RISC vs CISC。</li>
+<li>p.25：3. Register allocation（邊啲 variable 喺 register）vs register assignment（邊個 register），最優 = NP-complete；4. Evaluation order 影響要幾多 register，揀最好都係 NP-complete。</li></ul></div></details>
+<span class="lab pic">圖解：before／after</span>
+<div class="mflow"><div class="mfcol"><div class="mfh">Before</div><div class="fb">t6 = 4 * i<br>x = a[t6]<br><b>t7 = 4 * i</b><br>…<br>a[t7] = t9</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">CSE</div><div class="fb hl2">t6 = 4 * i<br>x = a[t6]<br>…<br>a[t6] = t9</div></div><div class="mfarr"></div>
+<div class="mfcol"><div class="mfh">Code motion</div><div class="fb ac2">t = limit*2.5<br>while (i &lt; t)</div></div></div>
+<span class="lab trap">易錯</span><ul><li>Register allocation（揀 variable）同 register assignment（揀 register）係兩件事。</li><li>2024 Q2：register allocation 屬 <b>code generation</b>；dataflow analysis 屬 <b>code optimization</b>。</li></ul>
+</div>
+
+<h2 id="demo">三、完整示範：2025 C.1（9 分，最新真題）</h2>
+<details class="shot paper"><summary>原卷：2025 Part C, Question C.1（p.12 of 45）</summary><div><img src="img/pp25-C1.jpg" alt="2025 C.1 question" loading="lazy"></div></details>
+<h4>題目逐句睇</h4>
+<ul class="read">
+<li><b>C.1.1</b>「A binary integer number can start with an optional sign character, either '+' or '−'」→ 開頭可以有 + 或 −，亦可以冇。</li>
+<li>「If the binary integer has only one digit, it can be either '0' or '1'」→ 一位數：0 或 1 都得。</li>
+<li>「more than one digits … first digit must be '1'」→ 多位數：第一位一定係 1（即係冇 leading zero），之後 0/1 任意。</li>
+<li>「mathematical regular expression … no more than 18 characters, or you get 0 mark」→ 用 |、*、ε、括號；寫完要數字元。</li>
+<li><b>C.1.2</b>「Construct the equivalent DFA for the following given NFA」→ subset construction。</li>
+<li>「Draw the ε-closure versus input alphabet table … use '→' … initial … '◎' … accepting」→ 表一定要咁格式：第一欄寫集合，前面加 → ／◎。</li></ul>
+
+<h3>C.1.1 RE（3 分）</h3>
+<ol class="steps">
+<li>符號部分：<code>(+|-|ε)</code>（可有可無）。</li>
+<li>數字部分分兩種：只有一位 ⇒ <code>0</code> 或 <code>1</code>；多位 ⇒ <code>1(0|1)(0|1)*</code>。合併：「1 開頭之後任意 0/1（0 個都得）」已經包咗單一個 1，所以數字部分 = <code>0|1(0|1)*</code>。</li>
+<li>串埋：<code>(+|-|ε)(0|1(0|1)*)</code>。數字元：( + | - | ε ) = 7，( 0 | 1 ( 0 | 1 ) * ) = 11，共 <b>18</b> ✓。</li>
+<li>邊界測試：<code>0</code> ✓、<code>-0</code> ✓、<code>1</code> ✓、<code>+101</code> ✓、<code>01</code> ✗、空字串 ✗（已用程式窮舉長度 ≤7 驗證）。</li></ol>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>sign 可有可無 (+|-|ε) → 數字 = 0 或者 1 開頭再任意 → 數字元 = 18。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b><p><code>(+|-|ε)(0|1(0|1)*)</code> &nbsp;(18 characters)</p></div>
+<div class="mark"><b>評分重點</b><ul><li>Optional sign 用 ε（或 ?）表達。</li><li>多位數第一位係 1 ⇒ 排除 01、001。</li><li>單一 0 要接受。</li><li>≤18 字元（寫 <code>(+|-)?(0|1(0|1)*)</code> = 17 字元亦得，但 ? 係簡寫，保險用 ε 版）。</li></ul></div>
+</div></details>
+
+<h3>C.1.2 NFA → DFA（6 分）</h3>
+{{INC:svg/nfa25.svg}}
+<ol class="steps">
+<li><b>讀圖</b>：ε 邊：1→2、1→3、4→6、5→6、<b>6→1</b>（頂部大弧）。字元邊：2 —a→ 4、2 —a→ 5、3 —a→ 3、3 —b→ 5、4 —b→ 4。Accepting：6。</li>
+<li><b>A = ε-closure(1)</b> = {1, 2, 3}。</li>
+<li><b>A 讀 a</b>：move = {4, 5, 3}（2→4、2→5、3→3）。ε-closure：4→6、5→6、6→1→2,3 ⇒ <b>{1,2,3,4,5,6} = B</b>（新）。</li>
+<li><b>A 讀 b</b>：move = {5}（3→5）。ε-closure：5→6→1→2,3 ⇒ <b>{1,2,3,5,6} = C</b>（新）。</li>
+<li><b>B 讀 a</b>：move = {3,4,5} ⇒ ε-closure = B。<b>B 讀 b</b>：move = {4, 5}（4→4、3→5）⇒ ε-closure = {1,…,6} = B。</li>
+<li><b>C 讀 a</b>：move = {3,4,5} ⇒ B。<b>C 讀 b</b>：move = {5} ⇒ C。冇新 state，完。</li>
+<li><b>Accepting</b>：B、C 都包含 6 ⇒ ◎；A 冇 6 ⇒ 唔係。</li></ol>
+<details class="ans"><summary>睇參考答案（表 + DFA 圖）</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>A = ε-closure(1) = {1,2,3} → 每格先 move 再 ε-closure → 6→1 嘅 ε 令所有含 4／5 嘅集合都會帶返 1,2,3 → 含 6 就 ◎。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<div class="tw"><table class="nostack"><tr><th>ε-closure</th><th>a</th><th>b</th></tr>
+<tr><td>→ A = {1,2,3}</td><td>B</td><td>C</td></tr>
+<tr><td>◎ B = {1,2,3,4,5,6}</td><td>B</td><td>B</td></tr>
+<tr><td>◎ C = {1,2,3,5,6}</td><td>B</td><td>C</td></tr></table></div>
+<p>Steps: A = ε-closure(1) = {1,2,3}. ε-closure(move(A,a)) = ε-closure({3,4,5}) = {1,2,3,4,5,6} = B. ε-closure(move(A,b)) = ε-closure({5}) = {1,2,3,5,6} = C. ε-closure(move(B,a)) = B; ε-closure(move(B,b)) = ε-closure({4,5}) = B. ε-closure(move(C,a)) = B; ε-closure(move(C,b)) = C. B and C contain the NFA accepting state 6, so they are accepting states of the DFA.</p></div>
+{{INC:svg/dfa25.svg}}
+<div class="mark"><b>評分重點</b><ul><li>A 要做 ε-closure（{1,2,3}，唔係 {1}）。</li><li>6→1 嘅 ε 一定要跟：B、C 入面要有 1,2,3。</li><li>→、◎ 標記同題目格式一致。</li><li>每格寫 DFA state 名（或集合），唔好漏 b 欄。</li></ul></div>
+</div></details>
+<div class="tip"><b>點樣快啲做</b>見到「返轉頭嘅 ε」（例如 6→1），即刻諗：任何去到 6 嘅集合都會「帶埋」ε-closure(1) 全部 state。所以可以一次過寫晒，唔使逐條追。</div>
+
+<h2 id="past">四、Past paper 全答</h2>
+<p>次序：最新 → 最舊。2025 C.1 已喺<a href="#demo">第三部分</a>完整做咗。所有 NFA／DFA 同 RE 答案都用 <code>verify/p5_verify.py</code> 跑過（subset construction + 窮舉 string）。</p>
+
+<!-- ===================== 2024 ===================== -->
+<h3 id="p24">2024（WANG + SAXENA，2 小時）</h3>
+<details class="shot paper"><summary>原卷：2024 Part B（Q2–Q5）+ Q6(a)（p.11）</summary><div><img src="img/pp24-p11.jpg" alt="2024 p.11" loading="lazy"><ul><li>Q3、Q4 嗰兩格係空白（卷寫明 Some pages may be intentionally omitted），冇題目，唔好估。</li></ul></div></details>
+<details class="shot paper"><summary>原卷：2024 Q6(b)(c)、Q7–Q12（p.12）</summary><div><img src="img/pp24-p12.jpg" alt="2024 p.12" loading="lazy"><ul><li>Q7、Q8 係 bottom-up parsing，喺 <a href="P6-L9.html">P6</a> 做。</li></ul></div></details>
+
+<h4>2024 Q2 [1%] 配對</h4>
+<ul class="read"><li>Group 1：P register allocation、Q pushdown automata、R regular expression、S dataflow analysis。</li><li>Group 2：1 syntax analysis、2 code optimization、3 lexical analysis、4 code generation。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>RE ↔ lexical；PDA（有 stack）↔ syntax（CFG）；dataflow ↔ optimization；register ↔ code generation。</div>
+<div class="full"><b>Answer</b><p><b>P–4, Q–1, R–3, S–2</b></p></div>
+<div class="mark"><b>評分重點</b>4 個全對先有分（1%）。出處：07、Misc 3 p.25（register allocation 係 code generation issue）。</div></div></details>
+
+<h4>2024 Q5 [2%] Identifier RE</h4>
+<ul class="read"><li>「identifier … a letter followed by any combination of letters or digits」→ 第一個一定 letter，之後 letters／digits 任意（0 個都得）。</li><li>「L and D denote the sets of letters and digits」→ 直接用 L、D 做符號。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>L 開頭 → (L|D)* → 答案就喺 slide 08-II p.15。</div>
+<div class="full"><b>Answer</b><p><code>L(L|D)*</code></p></div>
+<div class="mark"><b>評分重點</b>唔好寫 <code>(L|D)*</code>（會接受數字開頭）或 <code>L(L|D)+</code>（唔接受單一 letter）。</div></div></details>
+
+<h4>2024 Q6 [5%] Loop 優化 <span class="tag t-know">識認：slides 只有 code motion、CSE</span></h4>
+<pre><code>for (i = 0; i &lt; n; i++) {
+    for (j = 0; j &lt; n; j++) {
+        if (i % 2) {
+            x += (4 * j + 5 * i);
+            y += (7 + 4 * j);
+        }
+    }
+}</code></pre>
+<ul class="read"><li>(a) loop-invariant：喺 inner loop（j）入面，邊啲計算唔隨 j 改變？</li><li>(b) common sub-expression：有冇同一個式計兩次？</li><li>(c) strength reduction：有冇貴嘅運算（乘）可以換做平嘅（加）？</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>(a) <code>5*i</code> 同 <code>i%2</code> 對 j loop 係 invariant → 搬出 inner loop（甚至成個 if 搬出去）；(b) <code>4*j</code> 出現兩次 → 計一次；(c) <code>4*j</code>、<code>5*i</code> 隨 loop 每次 +4／+5 → 用加法代替乘法。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>(a) Inside the inner j-loop, <code>5*i</code> and the condition <code>i % 2</code> do not change, so they are loop-invariant. Compute them once per i iteration before the inner loop (code motion): <code>t1 = 5*i; if (i % 2) { for (j...) {...} }</code>.</p>
+<p>(b) <code>4*j</code> is computed twice in the same iteration. Compute <code>t2 = 4*j</code> once and use t2 in both statements: <code>x += t2 + t1; y += 7 + t2;</code>.</p>
+<p>(c) Yes. <code>4*j</code> increases by 4 each j iteration and <code>5*i</code> by 5 each i iteration, so replace the multiplications with additions: initialise <code>t2 = 0</code> before the j-loop and do <code>t2 = t2 + 4</code> after each iteration; initialise <code>t1 = 0</code> before the i-loop and do <code>t1 = t1 + 5</code> after each i iteration.</p>
+<pre><code>t1 = 0;
+for (i = 0; i &lt; n; i++) {
+    if (i % 2) {
+        t2 = 0;
+        for (j = 0; j &lt; n; j++) {
+            x += t2 + t1;
+            y += 7 + t2;
+            t2 = t2 + 4;
+        }
+    }
+    t1 = t1 + 5;
+}</code></pre></div>
+<div class="mark"><b>評分重點</b>(a) 講出 5*i（同 i%2）+ 點搬；(b) 4*j；(c) 乘 → 加。上面 code 已用 gcc 同原版比較 x、y 結果（n = 1…20 全部一樣）。</div></div></details>
+
+<h4>2024 Q9 [5%] NFA：偶數個 a，之後一個 b</h4>
+<ul class="read"><li>「an even number of a's followed by b」→ 即 RE <code>(aa)*b</code>：0、2、4… 個 a，再一個 b 結束。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>兩個 state 0↔1 用 a 互跳數奇偶；喺偶數（0）先准讀 b 去 accepting。</div>
+{{INC:svg/nfa24q9.svg}}
+<div class="full"><b>Answer</b><p>States {0,1,2}, start 0, accepting {2}. Transitions: 0 —a→ 1, 1 —a→ 0, 0 —b→ 2. (Equivalent RE: (aa)*b.)</p></div>
+<div class="mark"><b>評分重點</b>b 只可以由「偶數」state 出發；accepting 只有讀完 b 嗰個。</div></div></details>
+
+<h4>2024 Q10 [5%] NFA：<code>p(p*qp*qp*)*</code></h4>
+<ul class="read"><li>先一個 p；之後每個 ( ) 入面有 <b>兩個 q</b>，p 隨便插。即係 p 開頭，之後 q 嘅數目係偶數，p 任意。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>0 —p→ 1（accepting，因為 * 可以 0 次）；1 自環 p；1 —q→ 2；2 自環 p；2 —q→ 1。</div>
+{{INC:svg/nfa24q10.svg}}
+<div class="full"><b>Answer</b><p>States {0,1,2}, start 0, accepting {1}. 0 —p→ 1; 1 —p→ 1; 1 —q→ 2; 2 —p→ 2; 2 —q→ 1.</p></div>
+<div class="mark"><b>評分重點</b>1 要係 accepting（外層 * 可以 0 次，所以 "p" 本身要接受）。用 Thompson 畫一大幅（有 ε）都得分，但易錯。</div></div></details>
+
+<h4>2024 Q11 [5%+5%] ε-NFA → 冇 ε 嘅 NFA</h4>
+<ul class="read"><li>讀圖：q0 自環 0；q0 —ε→ q1；q0 —1→ q2；q1 —ε→ q2；q2 —1→ q1；q1 —0→ q4；q4 自環 1；q4 —0→ q3；q2 —ε→ q3；q3 —0→ q2；q3 自環 1；q3 accepting。</li><li>(a) 每個 state 計 ε-closure；(b) 用 δ'(q,a) = ε-closure(move(ε-closure(q), a)) 砌新 NFA。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>ε-closure → 對每個 state、每個 input：先 closure、再 move、再 closure → closure 含 q3 嘅 state 全部變 accepting → 刪 ε。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>(a) ε-closure(q0) = {q0, q1, q2, q3}; ε-closure(q1) = {q1, q2, q3}; ε-closure(q2) = {q2, q3}; ε-closure(q3) = {q3}; ε-closure(q4) = {q4}.</p>
+<p>(b) δ'(q, a) = ε-closure(move(ε-closure(q), a)):</p>
+<div class="tw"><table class="nostack"><tr><th>State</th><th>0</th><th>1</th></tr>
+<tr><td>→ ◎ q0</td><td>{q0, q1, q2, q3, q4}</td><td>{q1, q2, q3}</td></tr>
+<tr><td>◎ q1</td><td>{q2, q3, q4}</td><td>{q1, q2, q3}</td></tr>
+<tr><td>◎ q2</td><td>{q2, q3}</td><td>{q1, q2, q3}</td></tr>
+<tr><td>◎ q3</td><td>{q2, q3}</td><td>{q3}</td></tr>
+<tr><td>q4</td><td>{q3}</td><td>{q4}</td></tr></table></div>
+<p>q0, q1, q2, q3 are accepting because their ε-closures contain q3. All ε-transitions are removed.</p></div>
+<div class="mark"><b>評分重點</b>(a) 5 個 closure 全對；(b) 表格每格係集合；accepting 判斷用 closure。例：q0 讀 0：closure {q0,q1,q2,q3} → move = {q0（自環）, q4（q1→q4）, q2（q3→q2）} → closure = {q0,q1,q2,q3,q4}。</div></div></details>
+
+<h4>2024 Q12 [5%] SSA 變數數目 <span class="tag t-know">識認：slides 冇</span></h4>
+<pre><code>x = u * t;   y = x * a;   x = y + w;   y = t - z;   y = x - y;</code></pre>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>每次賦值開新名：x1、y1、x2、y2、y3（5 個）+ 只讀唔寫嘅 u、t、a、w、z（5 個）= 10。</div>
+<div class="full"><b>Answer</b><p><b>10.</b> SSA form: <code>x1 = u * t; y1 = x1 * a; x2 = y1 + w; y2 = t - z; y3 = x2 - y2;</code> Variables: u, t, a, w, z, x1, x2, y1, y2, y3.</p></div>
+<div class="mark"><b>評分重點</b>Fill-in 只睇數字。易錯：只數 x、y 嘅新版本（5）而漏咗輸入變數。</div></div></details>
+
+<!-- ===================== 2023 ===================== -->
+<h3 id="p23">2023（WANG + SAXENA，2 小時）</h3>
+<details class="shot paper"><summary>原卷：2023 Q5、Q6（p.7）</summary><div><img src="img/pp23-Q5Q6.jpg" alt="2023 Q5 Q6" loading="lazy"></div></details>
+
+<h4>2023 Q5 [6%] RE：偶數個 a</h4>
+<ul class="read"><li>「strings over {a, b} that contain an even number of a's」→ a 嘅數目 0、2、4…；b 任意位置任意數目。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>前面 b*，之後每圈「a b* a b*」食兩個 a。</div>
+<div class="full"><b>Answer</b><p><code>b*(ab*ab*)*</code> &nbsp;（等價：<code>(b*ab*a)*b*</code>）</p></div>
+<div class="mark"><b>評分重點</b>要接受 ε、b、bb（0 個 a）；要接受 aa、aba、baab。兩個寫法都用程式窮舉長度 ≤9 驗證過。易錯：<code>(aa)*</code>（漏晒 b）、<code>(b*ab*a)*</code>（尾 b 唔接受）。</div></div></details>
+
+<h4>2023 Q6 [10%] TAC、symbol table、optimization</h4>
+<pre><code>int x = 10;
+int y = x * 2;
+int z = y + 5;</code></pre>
+<ul class="read"><li>(a) 轉做 intermediate code（例如 TAC）[4%]；(b) 講 symbol table 喺翻譯過程點用 [4%]；(c) 對 (a) 做基本優化 [2%]。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>(a) 每句右邊最多一個 operator，用 t1、t2；(b) declaration 入表（name、type int、scope、storage）→ 用嘅時候 lookup（type check、地址）→ IR 用 entry pointer；(c) constant propagation + constant folding ⇒ x = 10、y = 20、z = 25；copy propagation 刪 t1、t2。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>(a) Three-address code:</p>
+<pre><code>x = 10
+t1 = x * 2
+y = t1
+t2 = y + 5
+z = t2</code></pre>
+<p>(b) When the declarations <code>int x</code>, <code>int y</code>, <code>int z</code> are processed, an entry for each name is inserted into the symbol table with its attributes: type (int), scope, and storage location (e.g., offset in the data/stack area). The temporaries t1 and t2 may also be entered. When translating <code>y = x * 2</code> and <code>z = y + 5</code>, the translator looks up x and y in the symbol table to check that they are declared, to do type checking (int * int, int + int gives int), and to get their addresses. In the TAC, each name is represented by a pointer to its symbol-table entry, and the code generator later uses the stored storage information to produce the target addresses.</p>
+<p>(c) Optimization: by constant propagation x is known to be 10, so <code>t1 = x * 2</code> becomes <code>t1 = 20</code> by constant folding; copy propagation then gives <code>y = 20</code>, and similarly <code>z = 25</code>. The temporaries t1 and t2 become dead and are eliminated:</p>
+<pre><code>x = 10
+y = 20
+z = 25</code></pre></div>
+<div class="mark"><b>評分重點</b>(a) TAC 格式啱（一個 operator）；(b) 講到 insert（declaration）+ lookup（use）+ 屬性（type、scope、storage）；(c) 講出技術名（constant folding／propagation、copy propagation、dead code elimination）同結果。出處：07 p.20、Misc 3 p.15–21。</div></div></details>
+
+<details class="shot paper"><summary>原卷：2023 Q8（p.8）</summary><div><img src="img/pp23-Q8.jpg" alt="2023 Q8" loading="lazy"></div></details>
+<h4>2023 Q8 [20%] RE <code>ab* + a</code> → NFA（冇 ε）→ DFA</h4>
+<ul class="read"><li>「RE = ab* + a」→ 呢度 <b>+ 係 union</b>（slide 08-II p.10：L+M = L∪M），唔係 positive closure。即 <code>ab* | a</code>。</li><li>(a)「directly … without using ε-transitions」→ 唔用 Thompson，直接畫。(b) 再轉 DFA。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>(a) 由 0 出兩條 a：一條去 1（1 自環 b）、一條去 2；1、2 都 accepting → (b) {0} —a→ {1,2}◎ —b→ {1}◎ —b→ {1}。</div>
+{{INC:svg/nfa23.svg}}
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>(a) NFA without ε-transitions: states {0, 1, 2}, start 0, accepting {1, 2}. 0 —a→ 1, 1 —b→ 1 (for ab*); 0 —a→ 2 (for a). It is nondeterministic because state 0 has two transitions on a.</p>
+<p>(b) Subset construction:</p>
+<div class="tw"><table class="nostack"><tr><th>DFA state</th><th>a</th><th>b</th></tr>
+<tr><td>→ A = {0}</td><td>B</td><td>∅</td></tr>
+<tr><td>◎ B = {1, 2}</td><td>∅</td><td>C</td></tr>
+<tr><td>◎ C = {1}</td><td>∅</td><td>C</td></tr></table></div>
+<p>B and C are accepting because they contain NFA accepting states.</p></div>
+{{INC:svg/dfa23.svg}}
+<div class="mark"><b>評分重點</b>(a) 冇 ε、有兩條 a（顯示 nondeterminism）；(b) 表 + 圖 + accepting 正確。加分位：講出 L(ab*|a) = L(ab*)，B、C 可以合併成 2-state DFA。</div></div></details>
+
+<!-- ===================== 2018 ===================== -->
+<h3 id="p18">2018（LI Shuai，舊老師）</h3>
+<details class="shot paper"><summary>原卷：2018 Q4、Q5（p.2 尾 → p.3）</summary><div><img src="img/pp18-Q4Q5.jpg" alt="2018 Q4 Q5" loading="lazy"><ul><li>Q4 題幹喺 p.2 最尾：「Let Σ = {a, b, c, d}. Write down the regular expression of a string which contains」。</li></ul></div></details>
+<h4>2018 Q4 [20%] Σ = {a,b,c,d}：(1) 恰好一個 "aabb"；(2) 一個或以上 "aabb"</h4>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>(2) 易：<code>(a|b|c|d)*aabb(a|b|c|d)*</code>。(1) 要「其他位置唔可以再有 aabb」⇒ <b>N aabb N</b>，N = 唔含 aabb 嘅 string。aabb 唔會同自己重疊（前綴 a、aa、aab 都唔等於後綴 b、bb、abb），所以兩邊各自唔含 aabb 就夠。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>(2) <code>(a|b|c|d)* aabb (a|b|c|d)*</code></p>
+<p>(1) Let N denote the strings that do not contain aabb. Using regular definitions:</p>
+<pre><code>X → b | c | d
+R → (a a* b a)*
+N → ( X | a R ( X | a a* (c|d) | a a* b (c|d) ) )*  ( ε | a R ( ε | a a* | a a* b ) )
+L → N aabb N</code></pre>
+<p>Because "aabb" cannot overlap with itself, a string has exactly one occurrence of aabb iff it is N aabb N.</p></div>
+<div class="mark"><b>評分重點</b>舊老師題，原本嘅評分方式唔知；上面 N 係由「唔含 aabb」嘅 DFA（4 個 state：未有進度／a／aa／aab）消 state 得出，已用程式窮舉長度 ≤8 嘅所有 string 驗證。今年老師未出過呢種題，低優先。</div></div></details>
+
+<h4>2018 Q5 [20%] <code>(a|b)+</code>：NFA → DFA</h4>
+<ul class="read"><li>卷寫「Σ = {a, d}」但 RE 用 a、b，應該係打錯，當 Σ = {a, b}。</li><li><code>(a|b)+</code> = 至少一個字元。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>r⁺ = r r*：0 —a,b→ 1，再接 (a|b)*（slide 規則 (c)：1 —ε→ 2 自環 a,b —ε→ 3）→ DFA：A={0}、B={1,2,3}◎、C={2,3}◎。</div>
+{{INC:svg/nfa18.svg}}
+<div class="full"><b>Answer</b>
+<p>NFA (by the lecture rules, (a|b)+ = (a|b)(a|b)*): 0 —a→ 1, 0 —b→ 1, 1 —ε→ 2, 2 —a→ 2, 2 —b→ 2, 2 —ε→ 3; start 0, accepting 3.</p>
+<div class="tw"><table class="nostack"><tr><th>DFA state</th><th>a</th><th>b</th></tr>
+<tr><td>→ A = ε-closure(0) = {0}</td><td>B</td><td>B</td></tr>
+<tr><td>◎ B = {1, 2, 3}</td><td>C</td><td>C</td></tr>
+<tr><td>◎ C = {2, 3}</td><td>C</td><td>C</td></tr></table></div>
+<p>B and C contain 3, so they are accepting. (B and C are equivalent, so the minimal DFA has 2 states.)</p></div>
+<div class="mark"><b>評分重點</b>NFA 正確 + subset 步驟 + 圖（start、accepting）。上圖係簡化版 NFA（1 自環 a,b），亦接受。</div></div></details>
+
+<!-- ===================== 2017 ===================== -->
+<h3 id="p17">2017（LI Shuai）</h3>
+<details class="shot paper"><summary>原卷：2017 Q4、Q5（p.1 of 2）</summary><div><img src="img/pp17-Q4Q5.jpg" alt="2017 Q4 Q5" loading="lazy"></div></details>
+<h4>2017 Q4 [10%] Σ = {a, b}</h4>
+<ul class="read"><li>(1)「begin with aa and end with ab」→ 頭兩個係 aa、尾兩個係 ab，<b>可以重疊</b>（aab：a<u>a</u>b，中間 a 兩邊共用）。</li><li>(2)「exactly three b's」→ b 剛好 3 個，a 任意。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>(1) 長度 ≥4：aa(a|b)*ab；長度 3 嘅重疊情況：aab → 兩個 | 埋。(2) a* 夾住三個 b。</div>
+<div class="full"><b>Answer</b><p>(1) <code>aab | aa(a|b)*ab</code></p><p>(2) <code>a*ba*ba*ba*</code></p></div>
+<div class="mark"><b>評分重點</b>(1) 好多人寫 <code>aa(a|b)*ab</code>：程式驗證會漏 <b>aab</b>，可能扣分。(2) 要接受 bbb、abababa。</div></div></details>
+
+<h4>2017 Q5 [10%] NFA for <code>(a|b)*abab*</code></h4>
+<ul class="read"><li>⚠️ 優先次序：* 只作用喺<b>最後一個 b</b>：<code>(a|b)* a b a (b*)</code>，即「以 aba 結尾，之後可以再跟任意個 b」。唔係 (abab)*，亦唔係 abab 之後再 b*。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>0 自環 a,b → a → b → a → 3（accepting）→ 3 自環 b。</div>
+{{INC:svg/nfa17q5.svg}}
+<div class="full"><b>Answer</b><p>States {0,1,2,3}; start 0; accepting {3}. 0 —a,b→ 0; 0 —a→ 1; 1 —b→ 2; 2 —a→ 3; 3 —b→ 3. (A Thompson-style NFA with ε-transitions is also acceptable.)</p></div>
+<div class="mark"><b>評分重點</b>最短接受 string 係 <b>aba</b>（程式驗證：aba、abab、ababb、baba…）。如果畫成 4 個字母先到 accepting 就錯。</div></div></details>
+
+<details class="shot paper"><summary>原卷：2017 Q6（p.2 of 2）</summary><div><img src="img/pp17-Q6.jpg" alt="2017 Q6" loading="lazy"></div></details>
+<h4>2017 Q6 [15%] ε-NFA → DFA（(1) 步驟 (2) 表 (3) 圖）</h4>
+<ul class="read"><li>讀圖：0 —ε→ 1、0 —ε→ 7；1 —ε→ 2、1 —ε→ 4；2 —a→ 3；4 —b→ 5；3 —ε→ 6、5 —ε→ 6；6 —ε→ 1、6 —ε→ 7；7 —a→ 8（accepting）。即 Thompson 版 <code>(a|b)*a</code>。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>A = ε-closure(0) = {0,1,2,4,7} → a：{3,8} → B = {1,2,3,4,6,7,8}◎ → b：{5} → C = {1,2,4,5,6,7} → B、C 讀 a 都去 B，讀 b 都去 C。</div>
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>(1) A = ε-closure(0) = {0, 1, 2, 4, 7}.<br>
+move(A, a) = {3, 8}; ε-closure({3, 8}) = {1, 2, 3, 4, 6, 7, 8} = B.<br>
+move(A, b) = {5}; ε-closure({5}) = {1, 2, 4, 5, 6, 7} = C.<br>
+move(B, a) = {3, 8} → B; move(B, b) = {5} → C.<br>
+move(C, a) = {3, 8} → B; move(C, b) = {5} → C. No new states.</p>
+<p>(2)</p>
+<div class="tw"><table class="nostack"><tr><th>State</th><th>a</th><th>b</th></tr>
+<tr><td>→ A {0,1,2,4,7}</td><td>B</td><td>C</td></tr>
+<tr><td>◎ B {1,2,3,4,6,7,8}</td><td>B</td><td>C</td></tr>
+<tr><td>C {1,2,4,5,6,7}</td><td>B</td><td>C</td></tr></table></div>
+<p>(3) B is the only accepting state (it contains 8).</p></div>
+{{INC:svg/dfa17.svg}}
+<div class="mark"><b>評分重點</b>(1) 每步寫 move 同 ε-closure；(2) 表；(3) 圖有 start、accepting。呢部 NFA 同 slide 08-III p.35 頭半一樣，可以對住 p.37 嘅 T1–T3 做。</div></div></details>
+
+<!-- ===================== 2017s1 ===================== -->
+<h3 id="p17s1">2017s1（SHAO Zili）</h3>
+<details class="shot paper"><summary>原卷：2017s1 Q4（p.6）</summary><div><img src="img/pp17s1-Q4.jpg" alt="2017s1 Q4" loading="lazy"></div></details>
+<h4>2017s1 Q4 [15%] <code>b(a|b)*bab</code>：(i) NFA (ii) DFA（步驟、圖、start／accepting）</h4>
+<ul class="read"><li>b 開頭，bab 結尾，中間任意。最短接受：<b>bbab</b>（中間 0 個）。</li></ul>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>(i) 0 —b→ 1，1 自環 a,b，1 —b→ 2 —a→ 3 —b→ 4◎。(ii) A={0}、B={1}、C={1,2}、D={1,3}、E={1,2,4}◎。</div>
+{{INC:svg/nfa17s1.svg}}
+<div class="full"><b>完整英文答案（可以直接抄）</b>
+<p>(i) NFA: states {0,1,2,3,4}, start 0, accepting {4}; 0 —b→ 1; 1 —a→ 1; 1 —b→ 1; 1 —b→ 2; 2 —a→ 3; 3 —b→ 4.</p>
+<p>(ii) Subset construction (no ε-transitions, so ε-closure(S) = S):</p>
+<div class="tw"><table class="nostack"><tr><th>DFA state</th><th>a</th><th>b</th></tr>
+<tr><td>→ A = {0}</td><td>∅</td><td>B</td></tr>
+<tr><td>B = {1}</td><td>B</td><td>C</td></tr>
+<tr><td>C = {1, 2}</td><td>D</td><td>C</td></tr>
+<tr><td>D = {1, 3}</td><td>B</td><td>E</td></tr>
+<tr><td>◎ E = {1, 2, 4}</td><td>D</td><td>C</td></tr></table></div>
+<p>Start state: A. Accepting state: E (contains 4).</p></div>
+{{INC:svg/dfa17s1.svg}}
+<div class="mark"><b>評分重點</b>如果用 slide 規則（有 ε 嘅 NFA，0–6）做，會得到 6 個 DFA state（A={0}、B={1,2,3}、C={2,3}、D={2,3,4}、E={2,3,5}、F={2,3,4,6}◎），一樣正確——兩個版本都用程式驗證過。重點係 NFA 同 DFA 要一致。</div></div></details>
+
+<h2 id="drill">五、Drill：預測／變體題</h2>
+<p>根據 2025 格式同 Lab12 列出嘅 demo 出題。先自己做，再撳開對答案。答案全部用 <code>verify/p5_drill.py</code> 計過。</p>
+
+<div class="practice"><span class="src">Drill 1 · 預測 2026 C.1.1 款（RE + 字元上限）</span>
+<p>Σ = {0, 1}。寫一條 mathematical RE 描述「冇兩個連續 1」嘅 binary string（包括空字串），≤ 13 字元。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>每個 1 後面一定要跟 0（除非係最後一個字）⇒ 積木 0、10，最尾可以多一個 1。</div>
+<div class="full"><b>Answer</b><p><code>(0|10)*(1|ε)</code>（12 字元）</p></div>
+<div class="mark"><b>評分重點</b>要接受 ε、1、0、10、101；拒絕 11、011。（窮舉長度 ≤10 驗證。）</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 2 · RE 理解</span>
+<p>Σ = {a, b}。寫 RE：每個 a 後面<b>即刻</b>跟住 b。再寫一條：b 嘅數目係單數。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="full"><b>Answer</b><p>(1) <code>(b|ab)*</code> &nbsp;(2) <code>a*ba*(ba*ba*)*</code></p></div>
+<div class="mark"><b>評分重點</b>(1) ε、b、ab、abb 接受；a、ba、aab 拒絕。(2) 先食一個 b，之後每圈兩個 b。</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 3 · 預測 2026 C.1.2 款（有返轉頭 ε 嘅 NFA → DFA，用 2025 表格式）</span>
+{{INC:svg/nfaD3.svg}}
+<p>畫 ε-closure vs input 表（→ 起始、◎ accepting），再畫 DFA。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>A = ε-closure(0) = {0,1,3}；2、4 有 ε 返 0 ⇒ 去到 2 或 4 嘅集合會帶埋 {0,1,3}。</div>
+<div class="tw"><table class="nostack"><tr><th>ε-closure</th><th>a</th><th>b</th></tr>
+<tr><td>→ A = {0,1,3}</td><td>B</td><td>C</td></tr>
+<tr><td>B = {0,1,2,3}</td><td>B</td><td>C</td></tr>
+<tr><td>◎ C = {0,1,3,4}</td><td>D</td><td>C</td></tr>
+<tr><td>◎ D = {0,1,2,3,4}</td><td>D</td><td>C</td></tr></table></div>
+{{INC:svg/dfaD3.svg}}
+<div class="mark"><b>評分重點</b>C 讀 a：1 —a→ 2 同 4 —a→ 4 兩條都要計 ⇒ {2,4} ⇒ D。漏咗 4 自環就會錯寫成 B。</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 4 · Lab12 demo 款（RE → Thompson NFA → DFA）</span>
+<p>用 Thompson's construction 畫 <code>(ab|b)*a</code> 嘅 NFA（state 由 0 編號），再轉 DFA。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>ab：2 —a→ 3 —b→ 4；b：5 —b→ 6；| 用 1 開叉、7 匯合；* 加 0→1、7→1、7→8、0→8；最後 8 —a→ 9。</div>
+<div class="full"><b>Answer</b>
+<p>NFA edges: 0 —ε→ 1, 0 —ε→ 8, 1 —ε→ 2, 1 —ε→ 5, 2 —a→ 3, 3 —b→ 4, 5 —b→ 6, 4 —ε→ 7, 6 —ε→ 7, 7 —ε→ 1, 7 —ε→ 8, 8 —a→ 9; start 0, accepting 9.</p>
+<div class="tw"><table class="nostack"><tr><th>ε-closure</th><th>a</th><th>b</th></tr>
+<tr><td>→ A = {0,1,2,5,8}</td><td>B</td><td>C</td></tr>
+<tr><td>◎ B = {3,9}</td><td>∅</td><td>D</td></tr>
+<tr><td>C = {1,2,5,6,7,8}</td><td>B</td><td>C</td></tr>
+<tr><td>D = {1,2,4,5,7,8}</td><td>B</td><td>C</td></tr></table></div></div>
+<div class="mark"><b>評分重點</b>Thompson 嘅 * 要有 0→8（略過）；B 讀 a = ∅（dead）。</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 5 · 2024 Q11 款（去 ε）</span>
+<p>NFA：A —a→ B、A —ε→ B、B —b→ C、B —ε→ C、C —a→ C；start A，accepting C。去晒 ε。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="tw"><table class="nostack"><tr><th>State</th><th>ε-closure</th><th>a</th><th>b</th></tr>
+<tr><td>→ ◎ A</td><td>{A,B,C}</td><td>{B,C}</td><td>{C}</td></tr>
+<tr><td>◎ B</td><td>{B,C}</td><td>{C}</td><td>{C}</td></tr>
+<tr><td>◎ C</td><td>{C}</td><td>{C}</td><td>∅</td></tr></table></div>
+<div class="mark"><b>評分重點</b>A、B 都可以 ε 去 C ⇒ 全部 accepting（包括 start A ⇒ 接受 ε）。</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 6 · 2023 Q6 款（TAC + optimization）</span>
+<pre><code>a = b * c + b * c;
+d = a * 1;
+e = 3 * 4 + d;</code></pre>
+<p>(a) 寫 TAC；(b) 寫出可以做嘅 optimization 同結果。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="full"><b>Answer</b>
+<pre><code>(a)  t1 = b * c          (b)  t1 = b * c      // CSE: t2 removed
+     t2 = b * c               a  = t1 + t1
+     t3 = t1 + t2             d  = a           // algebraic: a * 1 = a
+     a  = t3                  e  = 12 + d      // constant folding 3*4 = 12
+     t4 = a * 1
+     d  = t4
+     t5 = 3 * 4
+     t6 = t5 + d
+     e  = t6</code></pre>
+<p>Techniques: common subexpression elimination (b * c), copy propagation (a = t3, d = t4, e = t6 → assign directly), constant folding (3 * 4 → 12), algebraic simplification (x * 1 → x).</p></div>
+<div class="mark"><b>評分重點</b>TAC 每句最多一個 operator；講出技術名。Algebraic simplification 唔喺 slide 五大類，可以當 constant folding 嘅延伸講。</div></div></details></div>
+
+<h2 id="fill">六、填充／互動填表</h2>
+<p>打完撳「對答案」。集合請由細到大、用逗號分隔（例如 <code>1,2,3</code>），空白會自動忽略。</p>
+
+<div class="practice fill"><span class="src">Fill 1 · Compiler phases（07 p.12、p.21、p.23）</span>
+<pre><code>Source program
+  → 1. [[lexical analyzer§lexical analysis§lexical]]      output: tokens
+  → 2. [[syntax analyzer§parser§syntax analysis§syntax]]  output: parse tree
+  → 3. [[semantic analyzer§semantic analysis§semantic]]   e.g. type checking
+  → 4. [[intermediate code generator§intermediate code generation§intermediate code]]
+  → 5. [[code optimizer§code optimization§optimizer]]
+  → 6. [[code generator§code generation]]
+Target program
+Shared by all phases: [[symbol table§symbol-table manager§symbol table manager]] and error handler
+Front end = phases 1 to [[4]];  back end = phases 5 and 6
+Tool for phase 1: [[lex§flex§lex, flex]];  tool for phase 2: [[yacc§bison§yacc, bison]]</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 2 · NFA → DFA 算法（08-III p.34）</span>
+<pre><code>T0 = [[ε-closure(s0)§e-closure(s0)§epsilon-closure(s0)]];  Dstates = {T0}, T0 unmarked
+for each unmarked state T in Dstates:
+    mark T
+    for each input symbol a:
+        U = ε-closure( [[move(T,a)§move(T, a)]] )
+        if U is not in Dstates then add U as an [[unmarked]] state to Dstates
+        Dtran(T, a) = [[U]]
+U is an accepting state of D iff U includes any [[accepting]] state of N
+An NFA with N states gives a DFA with at most [[2^N§2^n§2N]] states</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 3 · 2017 Q6 subset 表（NFA = (a|b)*a 嘅 Thompson 版，見第四部分）</span>
+<pre><code>A = ε-closure(0)          = { [[0,1,2,4,7]] }
+move(A, a) = { [[3,8]] }    ⇒ ε-closure = { [[1,2,3,4,6,7,8]] } = B
+move(A, b) = { [[5]] }      ⇒ ε-closure = { [[1,2,4,5,6,7]] }   = C
+Dtran(B, a) = [[B]]    Dtran(B, b) = [[C]]
+Dtran(C, a) = [[B]]    Dtran(C, b) = [[C]]
+Accepting DFA state(s): [[B]]</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 4 · 2025 C.1.2 表（自己再做一次）</span>
+<pre><code>ε-closure                       a      b
+→  A = { [[1,2,3]] }            [[B]]    [[C]]
+◎  B = { [[1,2,3,4,5,6]] }      [[B]]    [[B]]
+◎  C = { [[1,2,3,5,6]] }        [[B]]    [[C]]</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 5 · TAC 同 optimization（Misc 3 p.15–22）</span>
+<pre><code>x + y * z   ⇒   t1 = [[y * z§y*z]]
+                t2 = [[x + t1§x+t1]]
+TAC address kinds: name, constant, compiler-generated [[temporary§temporaries]]
+t6 = 4*i ... t7 = 4*i   → reuse t6:              [[common subexpression elimination§CSE§common sub-expression elimination]]
+a = t; ... use a → use t:                        [[copy propagation]]
+if (debug) ... where debug == FALSE → delete:     [[dead code elimination§dead-code elimination]]
+replace 3 * 4 by 12 at compile time:             [[constant folding]]
+while (i &lt; limit*2.5) → t = limit*2.5 before loop: [[code motion§loop-invariant code motion]]</code></pre>
+{{FILLBAR}}</div>
+
+<div class="practice fill"><span class="src">Fill 6 · RE 快答（Σ = {a, b} 除非另外講）</span>
+<pre><code>Identifier (L letters, D digits):              [[L(L|D)*]]
+Even number of a's:                             [[b*(ab*ab*)*§(b*ab*a)*b*]]
+Exactly three b's:                              [[a*ba*ba*ba*]]
+Begin with aa and end with ab:                  [[aab|aa(a|b)*ab§aa(a|b)*ab|aab]]
+Even number of a's followed by one b:           [[(aa)*b]]
+Binary integer, optional sign, no leading 0:    [[(+|-|ε)(0|1(0|1)*)§(+|-)?(0|1(0|1)*)]]</code></pre>
+{{FILLBAR}}</div>
+
+<h2 id="mcq">七、T/F + MC（即時對答案）</h2>
+<p>每題解釋格式：答案 → 一句原因 → 逐個選項 ✓／✗ → 關鍵詞 → 易錯 → 變長題點答。</p>
+<h3>True／False（12 題）</h3>
+<div class="mcq" data-set="TF"><script type="application/json">{{INC:gen/p5_tf.json}}</script></div>
+<h3>Multiple choice（18 題）</h3>
+<div class="mcq" data-set="M"><script type="application/json">{{INC:gen/p5_mc.json}}</script></div>
+
+<h2 id="short">八、短答題（附參考答案）</h2>
+
+<p class="q">S1. Compare a compiler with an interpreter. Give one advantage and one disadvantage of each.（預計 4–6 分）</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑 記呢幾點就夠</b>Compiler：開發時翻譯 → fast execution、用盡 hardware；要先 compile、複雜。Interpreter：運行時翻譯 → easy debug、machine independent；execution overhead。Hybrid：Java。</div>
+<div class="full"><b>完整英文答案</b><p>A compiler translates the whole source program into a target (machine) program at development time; the target program is then executed. An interpreter reads the source program at runtime and produces the execution results at the same time. Compiler — advantage: fast program execution and full exploitation of architecture features; disadvantage: requires pre-processing (compilation) before running and is complicated. Interpreter — advantage: easy to debug, flexible to modify and machine independent; disadvantage: execution overhead (slower). Java is a hybrid: it is compiled into byte code and the byte code is interpreted by the JVM.</p></div>
+<div class="mark"><b>評分重點</b>定義（development time vs runtime）、每邊各一優一缺、例子（C／Perl、shell／Java）。出處 07 p.9–10。</div></div></details>
+
+<p class="q">S2. List the phases of a compiler and state the output of each.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>lexical (tokens) → syntax (parse tree) → semantic (annotated tree, type checking) → intermediate code (IR／TAC) → optimization (better IR) → code generation (target code)；symbol table + error handler 貫穿。</div>
+<div class="full"><b>完整英文答案</b><ol><li>Lexical analysis: groups characters into tokens.</li><li>Syntax analysis: groups tokens into language constructs and builds a parse (syntax) tree.</li><li>Semantic analysis: adds semantic meaning, e.g., type checking and type conversion.</li><li>Intermediate code generation: produces an intermediate representation such as three-address code.</li><li>Code optimization: transforms the IR so the program runs faster or uses less memory/power.</li><li>Code generation: produces the target program.</li></ol><p>The symbol table (information about identifiers: storage, type, scope, value) and the error handler are used by all phases.</p></div>
+<div class="mark"><b>評分重點</b>6 個次序啱 + output + 提 symbol table。</div></div></details>
+
+<p class="q">S3. What is the difference between an NFA and a DFA? Why do we convert an NFA to a DFA?</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>NFA：一個 input 可以去幾個 state、有 ε → 易由 RE 砌、難實作。DFA：每個 input 一條路、冇 ε → 易用 table + loop 實作。轉換 = subset construction，最多 2^N states。</div>
+<div class="full"><b>完整英文答案</b><p>An NFA may have several transitions from a state on the same input symbol and may have ε-transitions, so its transition function maps a state-symbol pair to a set of states. A DFA is a special case of an NFA: it has exactly one transition per input symbol per state and no ε-transitions. NFAs are easy to construct from regular expressions but hard to implement as recognizers; DFAs are easy to implement with a transition table and a simple loop. Therefore we convert the NFA into a DFA using subset construction (ε-closure and move). The resulting DFA has at most 2^N states, where N is the number of NFA states.</p></div>
+<div class="mark"><b>評分重點</b>兩個 DFA 條件、NFA 嘅兩個特徵、點解轉、2^N。</div></div></details>
+
+<p class="q">S4. Define ε-closure and explain how it is used in converting an NFA into a DFA.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>ε-closure(s) = s + 只行 ε 到到嘅 state → start = ε-closure(s₀) → 每格 U = ε-closure(move(T,a)) → 含 accepting ⇒ accepting。</div>
+<div class="full"><b>完整英文答案</b><p>ε-closure(s) is the set of NFA states reachable from state s using ε-transitions only (including s itself); for a set T, ε-closure(T) is the union over its states. In subset construction, the DFA start state is ε-closure(s0). For each DFA state T and input symbol a, the next state is U = ε-closure(move(T, a)), where move(T, a) is the set of states reachable from T by one transition on a. If U is new, it is added to the DFA states. A DFA state is accepting if it contains at least one accepting state of the NFA. Using ε-closure removes ε-transitions, which meets the "no ε-transition" requirement of a DFA.</p></div>
+<div class="mark"><b>評分重點</b>定義（包自己）+ 兩個用途（start、每格）+ accepting 規則。</div></div></details>
+
+<p class="q">S5. What is three-address code? Translate <code>a = b + c * d - e</code> and name two optimizations from the lecture.</p>
+<details class="ans"><summary>睇參考答案</summary><div>
+<div class="k3"><b>🔑</b>每句最多一個 operator，用 temporary；t1 = c*d、t2 = b+t1、t3 = t2-e、a = t3；optimizations：CSE、copy propagation、dead code、constant folding、code motion。</div>
+<div class="full"><b>完整英文答案</b><p>Three-address code is an intermediate representation in which each instruction has at most one operator on the right side, e.g., x = y op z; complex expressions are broken up using compiler-generated temporaries. Its addresses are names (pointers to symbol-table entries), constants, or temporaries.</p>
+<pre><code>t1 = c * d
+t2 = b + t1
+t3 = t2 - e
+a  = t3</code></pre>
+<p>Optimizations: common subexpression elimination (reuse an already computed expression), copy propagation (replace a copy target with its source), dead code elimination, constant folding, and code motion (move loop-invariant computations out of a loop).</p></div>
+<div class="mark"><b>評分重點</b>定義 + 正確拆（* 先）+ 兩個技術名同一句解釋。出處 Misc 3 p.15–22。</div></div></details>
+
+<h2 id="faq">九、常見疑問</h2>
+<dl class="faq">
+<dt>考試畫 RE → NFA 用 Thompson 定 slide 嘅簡化規則？</dt><dd>兩個都係 lecture 教嘅（08-III p.22 簡化規則、p.41 Thompson）。冇指定就揀你熟嗰個；題目寫「Thompson's construction」先一定要用 Thompson；寫「without ε」（2023 Q8）就要直接畫冇 ε 版本。</dd>
+<dt>NFA → DFA 表入面空集合點寫？</dt><dd>寫 ∅ 或者 <code>-</code>；如果要畫完整 DFA，可以加一個 dead state（slide 08-III p.32 叫 DUMP），佢讀乜都留喺自己。兩種都得，最緊要清楚。</dd>
+<dt>DFA state 要唔要最小化（minimize）？</dt><dd>Slides 冇教 minimization，考題只要求 subset construction 嘅結果。可以額外講「B、C 等價」做加分位，但主答案用 subset 嘅結果。</dd>
+<dt>2025 嘅表一定要寫集合定寫 A、B、C？</dt><dd>題目話「ε-closure column」，第一欄寫集合（可以加名），a、b 欄寫結果嘅名或者集合都清楚。最穩陣：第一欄「A = {1,2,3}」，其他欄寫名。</dd>
+<dt><code>ab* + a</code> 入面嘅 + 係咩？</dt><dd>喺 2023 Q8 呢度 + 係 union（同 |），因為 08-II p.10 寫明 union 可以寫做 L + M。如果 + 寫喺上標或者緊貼一個 symbol 後面（例如 (a|b)+），先係 positive closure。</dd>
+<dt>RE 題「mathematical regular expression」可唔可以用 <code>[01]</code>、<code>?</code>、<code>+</code>？</dt><dd>08-II p.24–25 有教 shorthand（r⁺、r?、[0-9]），所以理論上可以。但字元數會影響答案、閱卷可能嚴，最穩陣係用 |、*、ε、括號，再數字元。</dd>
+<dt>ε-NFA 去 ε（2024 Q11）同 SSA、strength reduction 今年會唔會考？</dt><dd>2024 係兩位老師合出，呢啲題係另一位老師嘅。今年 Lab12 只列 NFA→DFA、RE→NFA、ambiguity、left recursion、left factoring。所以列做「識認」，識方法就夠，唔使背。</dd>
+<dt>Lex 嘅 longest match 要唔要識？</dt><dd>Slides 冇講。知道「同一個 lexeme 多條 rule 配中 ⇒ 揀寫得早嗰條」已經夠應付 scan_tokens.l 嘅問題。</dd>
+</dl>

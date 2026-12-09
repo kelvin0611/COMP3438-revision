@@ -1,0 +1,70 @@
+
+<h2 id="drill">五、Drill：預測／變體題</h2>
+<p>根據 2025 格式同 Lab12 列出嘅 demo 出題。先自己做，再撳開對答案。答案全部用 <code>verify/p5_drill.py</code> 計過。</p>
+
+<div class="practice"><span class="src">Drill 1 · 預測 2026 C.1.1 款（RE + 字元上限）</span>
+<p>Σ = {0, 1}。寫一條 mathematical RE 描述「冇兩個連續 1」嘅 binary string（包括空字串），≤ 13 字元。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>每個 1 後面一定要跟 0（除非係最後一個字）⇒ 積木 0、10，最尾可以多一個 1。</div>
+<div class="full"><b>Answer</b><p><code>(0|10)*(1|ε)</code>（12 字元）</p></div>
+<div class="mark"><b>評分重點</b>要接受 ε、1、0、10、101；拒絕 11、011。（窮舉長度 ≤10 驗證。）</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 2 · RE 理解</span>
+<p>Σ = {a, b}。寫 RE：每個 a 後面<b>即刻</b>跟住 b。再寫一條：b 嘅數目係單數。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="full"><b>Answer</b><p>(1) <code>(b|ab)*</code> &nbsp;(2) <code>a*ba*(ba*ba*)*</code></p></div>
+<div class="mark"><b>評分重點</b>(1) ε、b、ab、abb 接受；a、ba、aab 拒絕。(2) 先食一個 b，之後每圈兩個 b。</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 3 · 預測 2026 C.1.2 款（有返轉頭 ε 嘅 NFA → DFA，用 2025 表格式）</span>
+{{INC:svg/nfaD3.svg}}
+<p>畫 ε-closure vs input 表（→ 起始、◎ accepting），再畫 DFA。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>A = ε-closure(0) = {0,1,3}；2、4 有 ε 返 0 ⇒ 去到 2 或 4 嘅集合會帶埋 {0,1,3}。</div>
+<div class="tw"><table class="nostack"><tr><th>ε-closure</th><th>a</th><th>b</th></tr>
+<tr><td>→ A = {0,1,3}</td><td>B</td><td>C</td></tr>
+<tr><td>B = {0,1,2,3}</td><td>B</td><td>C</td></tr>
+<tr><td>◎ C = {0,1,3,4}</td><td>D</td><td>C</td></tr>
+<tr><td>◎ D = {0,1,2,3,4}</td><td>D</td><td>C</td></tr></table></div>
+{{INC:svg/dfaD3.svg}}
+<div class="mark"><b>評分重點</b>C 讀 a：1 —a→ 2 同 4 —a→ 4 兩條都要計 ⇒ {2,4} ⇒ D。漏咗 4 自環就會錯寫成 B。</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 4 · Lab12 demo 款（RE → Thompson NFA → DFA）</span>
+<p>用 Thompson's construction 畫 <code>(ab|b)*a</code> 嘅 NFA（state 由 0 編號），再轉 DFA。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="k3"><b>🔑</b>ab：2 —a→ 3 —b→ 4；b：5 —b→ 6；| 用 1 開叉、7 匯合；* 加 0→1、7→1、7→8、0→8；最後 8 —a→ 9。</div>
+<div class="full"><b>Answer</b>
+<p>NFA edges: 0 —ε→ 1, 0 —ε→ 8, 1 —ε→ 2, 1 —ε→ 5, 2 —a→ 3, 3 —b→ 4, 5 —b→ 6, 4 —ε→ 7, 6 —ε→ 7, 7 —ε→ 1, 7 —ε→ 8, 8 —a→ 9; start 0, accepting 9.</p>
+<div class="tw"><table class="nostack"><tr><th>ε-closure</th><th>a</th><th>b</th></tr>
+<tr><td>→ A = {0,1,2,5,8}</td><td>B</td><td>C</td></tr>
+<tr><td>◎ B = {3,9}</td><td>∅</td><td>D</td></tr>
+<tr><td>C = {1,2,5,6,7,8}</td><td>B</td><td>C</td></tr>
+<tr><td>D = {1,2,4,5,7,8}</td><td>B</td><td>C</td></tr></table></div></div>
+<div class="mark"><b>評分重點</b>Thompson 嘅 * 要有 0→8（略過）；B 讀 a = ∅（dead）。</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 5 · 2024 Q11 款（去 ε）</span>
+<p>NFA：A —a→ B、A —ε→ B、B —b→ C、B —ε→ C、C —a→ C；start A，accepting C。去晒 ε。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="tw"><table class="nostack"><tr><th>State</th><th>ε-closure</th><th>a</th><th>b</th></tr>
+<tr><td>→ ◎ A</td><td>{A,B,C}</td><td>{B,C}</td><td>{C}</td></tr>
+<tr><td>◎ B</td><td>{B,C}</td><td>{C}</td><td>{C}</td></tr>
+<tr><td>◎ C</td><td>{C}</td><td>{C}</td><td>∅</td></tr></table></div>
+<div class="mark"><b>評分重點</b>A、B 都可以 ε 去 C ⇒ 全部 accepting（包括 start A ⇒ 接受 ε）。</div></div></details></div>
+
+<div class="practice"><span class="src">Drill 6 · 2023 Q6 款（TAC + optimization）</span>
+<pre><code>a = b * c + b * c;
+d = a * 1;
+e = 3 * 4 + d;</code></pre>
+<p>(a) 寫 TAC；(b) 寫出可以做嘅 optimization 同結果。</p>
+<details class="ans"><summary>睇答案</summary><div>
+<div class="full"><b>Answer</b>
+<pre><code>(a)  t1 = b * c          (b)  t1 = b * c      // CSE: t2 removed
+     t2 = b * c               a  = t1 + t1
+     t3 = t1 + t2             d  = a           // algebraic: a * 1 = a
+     a  = t3                  e  = 12 + d      // constant folding 3*4 = 12
+     t4 = a * 1
+     d  = t4
+     t5 = 3 * 4
+     t6 = t5 + d
+     e  = t6</code></pre>
+<p>Techniques: common subexpression elimination (b * c), copy propagation (a = t3, d = t4, e = t6 → assign directly), constant folding (3 * 4 → 12), algebraic simplification (x * 1 → x).</p></div>
+<div class="mark"><b>評分重點</b>TAC 每句最多一個 operator；講出技術名。Algebraic simplification 唔喺 slide 五大類，可以當 constant folding 嘅延伸講。</div></div></details></div>
